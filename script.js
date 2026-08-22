@@ -1,4 +1,12 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotionPreferenceChange = (callback) => {
+        if (motionPreference.addEventListener) {
+            motionPreference.addEventListener('change', callback);
+        } else {
+            motionPreference.addListener(callback);
+        }
+    };
 
     /* =======================================================
        BACKGROUND CANVAS SCROLL ANIMATION
@@ -10,13 +18,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const ctx = bgCanvas.getContext('2d', { alpha: false });
         const TOTAL_FRAMES = 180;
         const frames = [];
-        let loadedCount = 0;
         let targetFrame = 0;
         let currentFrameFloat = 0;
         let currentFrameIndex = 0;
         let isAnimating = false;
         let animationFrameId = null;
-        const LERP_FACTOR = 0.12; // Controls the smoothness of scroll interpolation
+        const LERP_FACTOR = 0.12;
+        let lerpFactor = motionPreference.matches ? 1 : LERP_FACTOR;
 
         // Path generator for 3-digit zero-padded frames
         const getFramePath = (index) => {
@@ -109,7 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 currentFrameFloat = targetFrame;
                 isAnimating = false;
             } else {
-                currentFrameFloat += diff * LERP_FACTOR;
+            currentFrameFloat += diff * lerpFactor;
             }
 
             const newFrameIndex = Math.min(Math.max(Math.round(currentFrameFloat), 0), TOTAL_FRAMES - 1);
@@ -139,7 +147,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const img = new Image();
             img.src = getFramePath(i);
             img.onload = () => {
-                loadedCount++;
                 // Draw immediate frame on initial load
                 if (i === 0 && currentFrameIndex === 0) {
                     drawFrame(img);
@@ -161,6 +168,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!document.hidden) {
                 updateScrollTarget();
             }
+        });
+
+        onMotionPreferenceChange((event) => {
+            lerpFactor = event.matches ? 1 : LERP_FACTOR;
+            updateScrollTarget();
         });
     }
 
@@ -226,7 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (skillsSlider && skillsPrev && skillsNext && skillsSlider.querySelector(".media-card")) {
         const skillsTrack = skillsSlider.querySelector(".media-slider");
         const skillsCards = Array.from(skillsTrack.querySelectorAll(".media-card"));
-        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const reducedMotion = motionPreference;
         let currentIndex = 0;
         let maxIndex = 0;
         let visibleCount = 1;
@@ -321,7 +333,7 @@ document.addEventListener('DOMContentLoaded', () => {
             window.addEventListener("resize", scheduleRecalculation, { passive: true });
         }
 
-        reducedMotion.addEventListener?.("change", () => renderPosition(false));
+        onMotionPreferenceChange(() => renderPosition(false));
         recalculateLayout();
     }
 });

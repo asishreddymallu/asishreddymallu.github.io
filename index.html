@@ -9,7 +9,7 @@
     <!-- Google Fonts used across the site -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Caveat:wght@400..700&family=Chango&family=Exo+2:ital,wght@0,100..900;1,100..900&family=Fascinate+Inline&family=Sacramento&family=Syne+Mono&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Caveat:wght@400..700&family=Chango&family=Exo+2:ital,wght@0,100..900;1,100..900&family=Fascinate+Inline&family=Sacramento&family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Syne+Mono&display=swap" rel="stylesheet">
     <link rel="stylesheet"
 href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css">
     <link rel="stylesheet" href="style.css">
@@ -17,24 +17,9 @@ href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css">
 
 <body>
 
-    <!-- ===================== NAVIGATION BAR ===================== -->
-    <!-- Hamburger icon + expanding pill menu (hover to expand, see CSS) -->
-    <header class="site-header">
-        <nav class="nav-container">
-            <div class="nav-trigger-zone">
-                <ul class="nav-links">
-                    <li><a href="#studies"><span class="link-arrow">▶</span>Projects</a></li>
-                    <li><a href="#shows"><span class="link-arrow">▶</span>Skills</a></li>
-                    <li><a href="#music"><span class="link-arrow">▶</span>Questions</a></li>
-                    <li><a href="#list"><span class="link-arrow">▶</span>Q&A</a></li>
-                </ul>
-
-                <a href="#" class="nav-logo" aria-label="Home">
-                    <img src="images/myLogo1.png" alt="Logo">
-                </a>
-            </div>
-        </nav>
-    </header>
+    <!-- ===================== BACKGROUND ANIMATION ===================== -->
+    <canvas id="bg-canvas" class="bg-canvas"></canvas>
+    <div class="bg-overlay"></div>
 
 
 
@@ -42,32 +27,22 @@ href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css">
 
         <!-- ===================== HERO SECTION ===================== -->
         <section class="hero-section">
-            <div class="hero-left load-reveal-left">
+            <div class="hero-center load-reveal-right">
                 <h1 class="hero-title">Mallu<br>Asish Reddy</h1>
-                <p class="hero-tagline">Computer Science student at IIT Hyderabad.
-
-I build software, solve problems, and occasionally spend hours debugging a missing semicolon. Currently exploring web development, data structures & algorithms, and everything that helps transform ideas into reality.</p>
-
-                <!-- Location + live date/time, populated by script.js -->
-                <div class="hero-footer">
-                    <span>HYDERABAD, IN</span>
-                    <span id="date"></span>
-                    <span id="time"></span>
-                </div>
             </div>
-            <div class="hero-right load-reveal-right">
-                <img src="images/me.jpg" alt="Me">
+
+            <!-- Bottom bar: Location | Date | Time -->
+            <div class="hero-bottom-bar">
+                <span class="hero-bottom-left">HYDERABAD, IN</span>
+                <span class="hero-bottom-center" id="date"></span>
+                <span class="hero-bottom-right" id="time"></span>
             </div>
         </section>
 
         <!-- ===================== SHORT BIO ===================== -->
         <section class="bio-section">
             <div class="bio-text-container reveal-on-scroll">
-                <p>I’m a developer, problem solver, and lifelong learner currently studying Computer Science at IIT Hyderabad. Whether I’m building projects, exploring new technologies, or tackling algorithmic challenges, I’m driven by curiosity and a desire to improve every day. I believe great software comes from equal parts creativity, precision, and persistence.</p>
-                <div class="bio-buttons">
-                    <a href="#studies" class="btn btn-primary">MY PROJECTS</a>
-                    <a href="#social" class="btn btn-secondary">GET IN TOUCH</a>
-                </div>
+                <p>I’m a developer, problem solver, and lifelong learner currently studying Computer Science at IIT Hyderabad. I build software, solve problems, and occasionally spend hours debugging a missing semicolon. Whether I’m exploring web development, tackling data structures & algorithms, or building projects from scratch, I’m driven by curiosity and a desire to improve every day. I believe great software comes from equal parts creativity, precision, and persistence — and I’m committed to turning ideas into reality.</p>
             </div>
         </section>
 
@@ -277,11 +252,11 @@ I build software, solve problems, and occasionally spend hours debugging a missi
             </div>
 
             <div class="slider-controls">
-        <button type="button" class="slider-btn prev" id="skillsPrev">
+        <button type="button" class="slider-btn prev" id="skillsPrev" aria-label="Previous languages" aria-controls="skillsSlider">
             ←
         </button>
 
-        <button type="button" class="slider-btn next" id="skillsNext">
+        <button type="button" class="slider-btn next" id="skillsNext" aria-label="Next languages" aria-controls="skillsSlider">
             →
         </button>
             </div>

@@ -902,7 +902,9 @@ a {
     .qa-sticky-title {
         position: static;
         order: -1;
-        justify-content: flex-start;
+        justify-content: center;
+        width: 100%;
+        text-align: center;
         margin-bottom: 2rem;
     }
 

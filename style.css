@@ -5,7 +5,7 @@
     --bg-color: #0b0303;
     --text-color: #f7f7f9;
     --accent-amber: #ffd177;
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 /* Basic reset */
@@ -59,14 +59,6 @@ a {
 
 
 
-
-
-
-
-
-
-
-
 /* =======================================================
    PAGE LOAD ENTRANCE ANIMATIONS (hero only, runs once)
    ======================================================= */
@@ -80,8 +72,6 @@ a {
 @keyframes loadRevealEntranceCenter {
     to { opacity: 1; transform: translateY(0); }
 }
-
-/* Big hero title entrance is handled in the .hero-title block below */
 
 /* =======================================================
    HERO SECTION
@@ -113,7 +103,6 @@ a {
     height: 2px;
     background: linear-gradient(90deg, transparent, var(--accent-amber), transparent);
     border-radius: 2px;
-    opacity: 0.5;
     animation: fadeInLine 1.2s ease forwards;
     animation-delay: 0.8s;
     opacity: 0;
@@ -167,8 +156,6 @@ a {
     }
 }
 
-/* hero-tagline removed — description moved to bio section */
-
 /* Bottom bar: Location — Date — Time pinned to the first page bottom */
 .hero-bottom-bar {
     position: absolute;
@@ -219,11 +206,6 @@ a {
     padding: max(5rem, 8vw) max(3rem, 6vw);
     background-color: rgba(12, 4, 4, 0.45);
     border-bottom: 2px solid rgba(255, 255, 255, 0.12);
-}
-
-.bio-text-container {
-    width: 100%;
-    max-width: 100%;
 }
 
 .bio-text-container p {
@@ -451,23 +433,6 @@ a {
     outline-offset: 3px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .experience-grid .exp-card,
-    .experience-grid .exp-card::before,
-    .experience-grid .project-links a {
-        transition: none;
-    }
-
-    .experience-grid .exp-card:hover,
-    .experience-grid .project-links a:hover {
-        transform: none;
-    }
-}
-
-
-
-
-
 
 /* ========================================
    SKILLS SECTION
@@ -634,7 +599,6 @@ a {
 
     font-weight: 700;
 
-    opacity: 1;
     color: #CDB8B3;
 
     letter-spacing: 0.02em;
@@ -702,20 +666,6 @@ a {
     background: rgba(74, 11, 18, 0.78);
     border-color: rgba(207, 168, 94, 0.5);
     color: #F4E8E3;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .media-slider,
-    .media-poster,
-    .media-poster i,
-    .slider-btn {
-        transition: none;
-    }
-
-    .media-card:hover .media-poster,
-    .slider-btn:hover {
-        transform: none;
-    }
 }
 
 /* =======================================================
@@ -819,32 +769,23 @@ a {
    FOOTER (social icons + copyright)
    ======================================================= */
 .footer {
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
-    border-left: none;
-    border-right: none;
-    border-bottom: none;
-    grid-column-gap: 16px;
-    grid-row-gap: 16px;
-    grid-template-rows: auto;
-    grid-template-columns: 1fr 1fr;
-    grid-auto-columns: 1fr;
-    padding: 40px 120px 120px;
     display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 40px 120px 120px;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
     background: rgba(10, 3, 3, 0.88);
 }
 
 .social-icon-wrapper {
-    grid-column-gap: 40px;
-    grid-row-gap: 40px;
-    align-items: flex-start;
     display: flex;
+    gap: 40px;
 }
 
 .social-icon {
     width: 32px;
     height: 32px;
     color: var(--accent-amber);
-    flex-direction: row;
     justify-content: center;
     align-items: center;
     transition: transform 0.3s ease, color 0.3s ease;
@@ -880,8 +821,6 @@ a {
 
 .copyright {
     font-size: clamp(0.9rem, 1vw, 1.2rem);
-    padding: 0;
-    margin: 0;
     text-align: right;
     justify-self: end;
     cursor: default;
@@ -964,10 +903,23 @@ a {
     .reveal-on-scroll,
     .exp-card,
     .exp-card::before,
+    .project-links a,
+    .media-slider,
+    .media-poster,
+    .media-poster i,
+    .slider-btn,
     .qa-block,
     .social-icon {
         animation-delay: 0ms;
         animation-duration: 0.01ms;
-        transition-duration: 0.01ms;
+        transition: none;
+    }
+
+    .experience-grid .exp-card:hover,
+    .experience-grid .project-links a:hover,
+    .media-card:hover .media-poster,
+    .slider-btn:hover,
+    .social-icon:hover {
+        transform: none;
     }
 }

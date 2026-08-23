@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Calculate scroll fraction between 0.0 and 1.0
         function calculateScrollProgress() {
-            const scrollTop = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+            const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
             const scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight || 1;
             const clientHeight = window.innerHeight || document.documentElement.clientHeight || 1;
             const maxScroll = Math.max(scrollHeight - clientHeight, 1);

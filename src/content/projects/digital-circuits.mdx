@@ -1,0 +1,94 @@
+---
+title: Digital Circuits Suite
+summary: A browser suite for digital logic, with Boolean minimisation, 18 combinational circuits, 7-segment synthesis and a logic playground.
+headline: 18 combinational circuits · 484 unit tests passing
+stack: [TypeScript, esbuild, Vitest, Python, FastAPI, Gemini API]
+year: 2026
+order: 2
+repo: https://github.com/asishreddymallu/DigitalCircuits
+demo: https://asishreddymallu.github.io/DigitalCircuits/
+sticker: { label: Logic, accent: lamp }
+screenshots:
+  - src: ../../assets/projects/digital-circuits/karnaugh-map.webp
+    alt: The Boolean Logic Solver's Karnaugh map for a four-variable function, with the four prime implicants C'D, A'C·D', A·B' and B'C' drawn as coloured loops around the ones.
+    caption: The Karnaugh map for A B' + B C' D + A' C D' + A' B' C', which Quine-McCluskey reduces to four terms.
+  - src: ../../assets/projects/digital-circuits/and-or-not-circuit.webp
+    alt: The AND, OR and NOT circuit the solver drew for the same function, with live probes on inputs A to D and the active wires highlighted while the output F is 1.
+    caption: The same function as a gate circuit. Each input has a live probe; toggling one re-runs the circuit.
+---
+
+import DigitalCircuitsArchitecture from '../../components/diagrams/DigitalCircuitsArchitecture.astro';
+
+## Problem
+
+The Digital Circuits Suite is a set of browser tools for learning digital logic design. The
+aim is to take a Boolean function in whatever form a student meets it, an expression, a list
+of minterms or a word problem in plain English, and show every step a course expects: the
+truth table, the canonical forms, the minimisation, the Karnaugh map and the circuits.
+
+## What I built
+
+Five apps share one site on GitHub Pages:
+
+- **Boolean Logic Solver:** an expression, minterms or a word problem in; out come the truth
+  table, canonical SOP and POS, Quine-McCluskey minimisation with every step shown, a
+  Karnaugh map, and AND/OR/NOT, NAND-only and NOR-only circuits with live probes, plus
+  Verilog, C and LaTeX export.
+- **Circuits Simulator:** 18 standard combinational circuits, from a half adder to an 8-to-3
+  priority encoder, with live SVG schematics, truth-table highlighting and timing diagrams.
+- **7-Segment Display Simulator:** BCD and hex decoders whose truth tables, Karnaugh maps,
+  expressions and Verilog all come from one pattern table.
+- **Digital Logic Playground:** drag-and-drop design with 14 component types (eight logic
+  gates plus inputs, switches, constants, clocks, outputs and LEDs), live simulation and
+  waveforms.
+- **Sequential Circuits Simulator:** SR, JK, T and D flip-flops on a shared clock, with
+  gate-level schematics and waveforms.
+
+<Screenshot shot={props.screenshots[0]} />
+
+The minimiser searches for an exact minimum cover, but stops after 200,000 search nodes and
+falls back to a greedy cover, so a large function never freezes the browser. The answer
+stays logically equivalent; only the guarantee of minimality is relaxed.
+
+<Screenshot shot={props.screenshots[1]} />
+
+Word problems are the one place a language model is involved, and it never decides the
+answer. Gemini proposes the variables and an expression; the backend then evaluates that
+expression for every input combination and builds the minterms itself:
+
+```python
+def generate_minterms(variables: list[str], expression: str) -> list[int]:
+    """Evaluate an expression for all 2^n input combinations."""
+    minterms = []
+    n = len(variables)
+
+    for index in range(2 ** n):
+        values = {}
+        for pos, var in enumerate(variables):
+            bit_pos = n - 1 - pos
+            values[var] = (index >> bit_pos) & 1
+
+        if evaluate_boolean_expression(expression, variables, values) == 1:
+            minterms.append(index)
+
+    return minterms
+```
+
+An answer that comes out constant 0 or constant 1, or that uses bad variable names, is sent
+back to Gemini once with the error attached.
+
+## Architecture
+
+The Gemini key lives only on the backend. Input already written as minterms is parsed
+directly, without a model call.
+
+<DigitalCircuitsArchitecture />
+
+## Results
+
+The unit suite (Vitest) has 484 tests, and all of them pass on commit `ce27b09` of
+18 December 2026. Among them:
+
+- **Property tests:** random functions of two to six variables are minimised, and the
+  result is evaluated on every input; it must give back exactly the original minterms.
+- **Golden tests:** hand-checked textbook examples with known minimal SOP and POS forms.

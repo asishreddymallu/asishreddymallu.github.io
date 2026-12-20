@@ -2,10 +2,13 @@
  * Integration test: every real content file must pass the same schemas the
  * Astro build uses, so broken content fails here before it fails in CI.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
 import { z } from 'astro/zod';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { validateCaseStudyBody } from '../../src/lib/case-study';
+import { ogFingerprint, ogImagePath } from '../../src/lib/og';
 import { assertCaseStudy } from '../../src/lib/projects';
 import {
   achievementSchema,
@@ -62,7 +65,7 @@ describe.each([
 
 describe('src/content/projects', () => {
   const dir = new URL('content/projects/', root);
-  const files = readdirSync(dir).filter((f) => f.endsWith('.md'));
+  const files = readdirSync(dir).filter((f) => /\.mdx?$/.test(f));
 
   it('has at least one published project', () => {
     const published = files.filter((f) => {
@@ -81,7 +84,36 @@ describe('src/content/projects', () => {
     // Drafts are never published, so the case-study rule applies only to the rest.
     if (!result.data.draft) {
       expect(() => assertCaseStudy({ id: file, body, data: result.data })).not.toThrow();
+      expect(validateCaseStudyBody(body)).toEqual([]);
     }
     expect(source).not.toMatch(FORBIDDEN_DASHES);
   });
+});
+
+describe('per-project preview images', () => {
+  const dir = new URL('content/projects/', root);
+  const publicDir = new URL('../public/', root);
+  const manifest = JSON.parse(
+    readFileSync(new URL('../scripts/og-manifest.json', root), 'utf8'),
+  ) as Record<string, string>;
+  const published = readdirSync(dir)
+    .filter((f) => /\.mdx?$/.test(f))
+    .map((file) => {
+      const parsed = projectSchema.parse(splitFrontmatter(readFileSync(new URL(file, dir), 'utf8')).data);
+      return { id: file.replace(/\.mdx?$/, ''), ...parsed };
+    })
+    .filter((project) => !project.draft);
+
+  it.each(published.map((p) => [p.id, p] as const))(
+    '%s has a 1200 by 630 image made from its current title and summary',
+    (id, project) => {
+      const file = new URL(ogImagePath(id), publicDir);
+      expect(existsSync(file), `Missing public/${ogImagePath(id)}: run npm run assets`).toBe(true);
+      const png = PNG.sync.read(readFileSync(file));
+      expect([png.width, png.height]).toEqual([1200, 630]);
+      expect(manifest[id], `Stale public/${ogImagePath(id)}: run npm run assets`).toBe(
+        ogFingerprint({ title: project.title, summary: project.summary, team: project.team }),
+      );
+    },
+  );
 });

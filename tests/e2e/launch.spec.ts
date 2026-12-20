@@ -4,8 +4,8 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { caseStudyPath, ORIGIN, publishedProjects } from './projects';
 
-const ORIGIN = 'https://asishreddymallu.github.io';
 const OG_ALT = 'Asish Reddy Mallu, Computer Science, IIT Hyderabad';
 
 /** Every built page, with the URL used to reach it. The 404 is served for any unknown path. */
@@ -100,7 +100,9 @@ test.describe('robots.txt and sitemap', () => {
     expect(body).toContain(`Sitemap: ${ORIGIN}/sitemap-index.xml`);
   });
 
-  test('the sitemap index links a sitemap that lists the home page only', async ({ request }) => {
+  test('the sitemap lists the home page and every case study, and nothing else', async ({
+    request,
+  }) => {
     const index = await request.get('/sitemap-index.xml');
     expect(index.status()).toBe(200);
     const indexBody = await index.text();
@@ -109,7 +111,8 @@ test.describe('robots.txt and sitemap', () => {
     const sitemap = await request.get('/sitemap-0.xml');
     expect(sitemap.status()).toBe(200);
     const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual([`${ORIGIN}/`]);
+    const expected = [`${ORIGIN}/`, ...publishedProjects.map(({ id }) => `${ORIGIN}${caseStudyPath(id)}`)];
+    expect(locs.toSorted()).toEqual(expected.toSorted());
   });
 });
 

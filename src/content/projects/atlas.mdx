@@ -1,0 +1,90 @@
+---
+title: Atlas
+summary: A RISC-V (RV64IMFD) simulator for learning microarchitecture, with live hazard and forwarding views, a cache lab and a profiler.
+headline: 4,363 tests · 0 divergences across 15,328 programs
+stack: [C++20, Qt 6, CMake, GoogleTest, Lua]
+year: 2026
+order: 1
+repo: https://github.com/asishreddymallu/Atlas
+sticker: { label: RISC-V, accent: screen }
+screenshots:
+  - src: ../../assets/projects/atlas/processor_pipeline.png
+    alt: The Atlas Processor tab showing the five-stage pipeline datapath, with the hazard detection unit, the forwarding unit and the IF to WB stage strip, next to the register panel.
+  - src: ../../assets/projects/atlas/cache_live_view.png
+    alt: The Atlas Cache tab during a run with the dm256 lab setup, showing L1 statistics of 207 hits, 70 misses and a 74.73 percent hit rate, the lines by set and way, and the last 16 accesses.
+  - src: ../../assets/projects/atlas/suggest_reordering.png
+    alt: The Suggest reordering dialog with the original and the suggested order side by side, measured at 11 and 10 cycles on the pipeline with hazard detection and forwarding.
+---
+
+import AtlasArchitecture from '../../components/diagrams/AtlasArchitecture.astro';
+
+## Problem
+
+Atlas is a RISC-V assembly simulator for learning programming and microarchitecture.
+The aim is to let you write RV64 assembly and then watch what the hardware does with it:
+the hazards and the forwarding paths in a live processor diagram, each instruction's
+progress cycle by cycle, the caches filling, and where the time went.
+
+## What I built
+
+You write RV64 assembly (the I, M, F and D extensions) and run it on a single-cycle
+processor or on one of four five-stage pipelines, with or without hazard detection and
+forwarding. The datapath lights the wires each cycle uses, and a timing grid marks stalls
+and flushes and explains any cell you select.
+
+<Screenshot shot={props.screenshots[0]} />
+
+- **Cache Lab:** instruction, L1 data and L2 caches, each configurable, with a live
+  set-by-way view and 11 lab presets.
+- **Profiler:** CPI, IPC, stall and flush breakdowns, branch mispredictions and the hottest
+  loops. Each number is labelled Measured or Modelled.
+- **Suggest reordering:** proposes a faster order for independent instructions, offered
+  only when a measured run gives the same final registers and memory in fewer cycles.
+
+<Screenshot shot={props.screenshots[1]} />
+
+One of the example programs, `examples/L_U_hazard.s`, is a load-use hazard: the `add`
+needs `x3` in the cycle right after the `lw` loads it.
+
+```riscv
+addi x1, x0, 100
+addi x2, x0, 20
+sw   x2, 0(x1)       # memory[100] = 20
+lw   x3, 0(x1)      # assume memory[100] = 20
+add  x6, x3, x1     # x6 = 20 + 100 = 120
+```
+
+Given an independent instruction after the `add`, Suggest reordering moves it into the
+gap: 10 cycles instead of 11 on the pipeline with hazard detection and forwarding.
+
+<Screenshot shot={props.screenshots[2]} />
+
+Atlas began as a fork of an earlier open-source RISC-V simulator (MIT licence), credited in
+the repo's NOTICE file. The reordering scheduler is by Nandan Nihal.
+
+## Architecture
+
+The desktop app and the command line share one static library, so every processor model
+behaves the same in both. The scheduler lives in its own library, behind a gate that
+measures before it suggests anything.
+
+<AtlasArchitecture />
+
+## Results
+
+From the last full verification run (24 November 2026, about 17 minutes). The expected
+values come from models written apart from Atlas: the RISC-V spec, IEEE 754, a five-stage
+cycle model and a textbook cache.
+
+| Check | Size | Result |
+| --- | --- | --- |
+| GoogleTest suite | 4,363 tests | all pass |
+| ISA sweep | 15,328 programs × 5 models | 0 divergences, 0 oracle mismatches |
+| Hazard and cycle sweep | 63,056 programs × 5 models | 0 cycle mismatches against the analytic model |
+| `li` audit | 6,161 values | 0 wrong |
+| Assembler corpus | 58 programs, 174 dumps | 0 differing |
+| Negative controls | 5 | 5 caught |
+
+One known gap stays open and pinned: under the write-through, no-write-allocate setups, a
+missed store reaches L2 one byte at a time, so two matrix-multiply runs count 783 L2 misses
+where the textbook model counts 207. The L1 numbers, which the lab measures, all match.

@@ -1,0 +1,120 @@
+---
+/**
+ * Frame for an inline SVG architecture diagram. The SVG is drawn in a
+ * narrow portrait viewBox (360 wide, 14-unit text), so on a 375 px phone
+ * (a 343 px column) its labels stay at 13 px or more, and it grows to 34rem on wide
+ * screens. Colours come from the design tokens, so it follows the theme.
+ */
+interface Props {
+  /** Short accessible name, e.g. "Atlas architecture". */
+  title: string;
+  /** What the diagram shows, in sentences, for screen readers. */
+  description: string;
+  /** viewBox height; the width is always 360. */
+  height: number;
+  caption?: string;
+}
+
+const { title, description, height, caption } = Astro.props;
+const id = `diagram-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+---
+
+<figure class="diagram">
+  <svg
+    viewBox={`0 0 360 ${height}`}
+    role="img"
+    aria-labelledby={`${id}-title`}
+    aria-describedby={`${id}-desc`}
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <title id={`${id}-title`}>{title}</title>
+    <desc id={`${id}-desc`}>{description}</desc>
+    <defs>
+      <marker
+        id={`${id}-arrow`}
+        viewBox="0 0 8 8"
+        refX="7"
+        refY="4"
+        markerWidth="8"
+        markerHeight="8"
+        orient="auto-start-reverse"
+      >
+        <path d="M0 0 8 4 0 8Z" class="arrow-head"></path>
+      </marker>
+    </defs>
+    <g style={`--arrow: url(#${id}-arrow)`}>
+      <slot />
+    </g>
+  </svg>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .diagram {
+    margin: var(--space-6) 0;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 34rem;
+    height: auto;
+    font-family: var(--font-body);
+    font-size: 14px;
+  }
+
+  figcaption {
+    margin-top: var(--space-3);
+    max-width: var(--measure);
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  svg :global(.box) {
+    fill: var(--surface);
+    stroke: var(--border);
+    stroke-width: 1;
+  }
+
+  svg :global(.box-accent) {
+    fill: color-mix(in oklch, var(--screen) 8%, var(--surface));
+    stroke: var(--screen-ink);
+    stroke-width: 1.25;
+  }
+
+  svg :global(.box-quiet) {
+    fill: none;
+    stroke: var(--border);
+    stroke-dasharray: 4 3;
+  }
+
+  svg :global(.label) {
+    fill: var(--text);
+    font-weight: 700;
+  }
+
+  svg :global(.note) {
+    fill: var(--muted);
+  }
+
+  svg :global(.code) {
+    fill: var(--text);
+    font-family: var(--font-mono);
+    font-size: 14px;
+  }
+
+  svg :global(.line) {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.25;
+    marker-end: var(--arrow);
+  }
+
+  svg :global(.dashed) {
+    stroke-dasharray: 4 3;
+  }
+
+  svg :global(.arrow-head) {
+    fill: var(--muted);
+  }
+</style>

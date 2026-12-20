@@ -1,28 +1,14 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { parse } from 'yaml';
+import { caseStudyPath, draftProjects as drafts, publishedProjects as published } from './projects';
 
 // ---- Content the page must show, read straight from the source files ----
 
 const root = process.cwd();
 const qa = parse(readFileSync(join(root, 'src/data/qa.yaml'), 'utf8')) as { question: string }[];
-
-interface Frontmatter {
-  title: string;
-  draft?: boolean;
-}
-const projectDir = join(root, 'src/content/projects');
-const projects = readdirSync(projectDir)
-  .filter((file) => file.endsWith('.md'))
-  .map((file) => {
-    const source = readFileSync(join(projectDir, file), 'utf8');
-    const match = /^---\n([\s\S]*?)\n---/.exec(source);
-    return parse(match?.[1] ?? '') as Frontmatter;
-  });
-const published = projects.filter((p) => !p.draft);
-const drafts = projects.filter((p) => p.draft);
 
 const SECTIONS = ['About', 'Projects', 'Skills', 'Achievements', 'Experience', 'Q&A', 'Contact'];
 const EMAIL = 'mallu.asishreddy@gmail.com';
@@ -67,6 +53,30 @@ test.describe('/quick', () => {
     for (const { title } of drafts) {
       await expect(list.getByRole('heading', { name: title })).toHaveCount(0);
     }
+  });
+
+  test('gives each project row its summary, one headline number and a case-study link', async ({
+    page,
+  }) => {
+    const list = page.getByRole('region', { name: 'Projects' });
+    for (const { id, title, summary, headline } of published) {
+      const row = list.getByRole('article', { name: title });
+      await expect(row.getByText(summary)).toBeVisible();
+      await expect(row.getByText(headline ?? '', { exact: true })).toBeVisible();
+      const link = row.getByRole('link', { name: `Read the case study: ${title}`, exact: true });
+      await expect(link).toHaveAttribute('href', caseStudyPath(id));
+    }
+    await expect(list.locator('details')).toHaveCount(0);
+  });
+
+  test('opens a case study from its row', async ({ page }) => {
+    const first = published[0];
+    test.skip(!first, 'No published projects');
+    await page
+      .getByRole('link', { name: `Read the case study: ${first?.title}`, exact: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`${caseStudyPath(first?.id ?? '')}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(first?.title ?? '');
   });
 
   test('shows the achievements from DESIGN.md', async ({ page }) => {

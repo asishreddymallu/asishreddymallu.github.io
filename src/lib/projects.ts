@@ -37,3 +37,25 @@ export function publishedProjects<T extends ProjectEntryLike>(entries: readonly 
     (a, b) => a.data.order - b.data.order || a.data.title.localeCompare(b.data.title),
   );
 }
+
+/** Site path of a project's case study (pass through withBase). */
+export function projectPath(id: string): string {
+  return `projects/${id}/`;
+}
+
+/** The view-transition-name shared by a project's row title and its page title. */
+export function transitionName(id: string): string {
+  return `project-title-${id.replace(/[^a-zA-Z0-9-]/g, '-')}`;
+}
+
+export interface Neighbours<T> {
+  previous: T | undefined;
+  next: T | undefined;
+}
+
+/** The projects before and after `id` in display order. No wrap-around. */
+export function neighbours<T extends { id: string }>(projects: readonly T[], id: string): Neighbours<T> {
+  const index = projects.findIndex((project) => project.id === id);
+  if (index === -1) throw new Error(`Project "${id}" is not in the published list.`);
+  return { previous: projects[index - 1], next: projects[index + 1] };
+}

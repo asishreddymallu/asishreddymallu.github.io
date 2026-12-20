@@ -203,6 +203,54 @@ button:active {
   border: 0;
 }
 
+/*
+ * Shiki code blocks. Both desk themes are emitted as CSS variables
+ * (shikiConfig defaultColor: false); the page theme picks one.
+ */
+.astro-code {
+  color: var(--shiki-light);
+  background-color: var(--shiki-light-bg);
+}
+
+.astro-code span {
+  color: var(--shiki-light);
+}
+
+[data-theme='dark'] .astro-code {
+  color: var(--shiki-dark);
+  background-color: var(--shiki-dark-bg);
+}
+
+[data-theme='dark'] .astro-code span {
+  color: var(--shiki-dark);
+}
+
+/*
+ * Cross-document view transitions: a project title morphs from its Quick
+ * view row into the case-study header. Only with motion allowed; otherwise
+ * the browser swaps pages instantly. Browsers without support do the same.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 280ms;
+    animation-timing-function: var(--ease-in-out);
+  }
+
+  ::view-transition-old(root) {
+    animation-duration: var(--dur-exit);
+    animation-timing-function: var(--ease-out);
+  }
+
+  ::view-transition-new(root) {
+    animation-duration: var(--dur-base);
+    animation-timing-function: var(--ease-out);
+  }
+}
+
 /* Theme switch without the lamp wipe: no transitions while switching. */
 .theme-switching,
 .theme-switching *,

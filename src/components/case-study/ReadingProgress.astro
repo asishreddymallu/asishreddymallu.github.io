@@ -1,0 +1,45 @@
+---
+/**
+ * A thin lamp-coloured bar that fills as the page scrolls. CSS only: a
+ * scroll-driven animation of transform. Browsers without scroll timelines
+ * never show it. Decorative, so it is hidden from assistive technology.
+ */
+---
+
+<div class="progress" data-reading-progress aria-hidden="true"></div>
+
+<style>
+  .progress {
+    display: none;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .progress {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 20;
+      height: 3px;
+      background: var(--lamp);
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      /* Linear on purpose: the bar maps scroll position, it is not a timed animation. */
+      animation: reading-progress linear both;
+    }
+
+    /*
+     * A separate rule, so the CSS minifier cannot fold the timeline into the
+     * animation shorthand above; Chrome rejects a shorthand that includes it.
+     */
+    .progress[data-reading-progress] {
+      animation-duration: auto;
+      animation-timeline: scroll(root block);
+    }
+  }
+
+  @keyframes reading-progress {
+    to {
+      transform: scaleX(1);
+    }
+  }
+</style>

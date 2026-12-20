@@ -1,6 +1,8 @@
 // @ts-check
+import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
+import { deskDay, deskNight } from './src/lib/astro/shiki-themes.ts';
 import { isInSitemap } from './src/lib/seo.ts';
 
 /**
@@ -15,7 +17,11 @@ export const BASE = '/';
 export default defineConfig({
   site: SITE,
   base: BASE,
-  integrations: [sitemap({ filter: isInSitemap })],
+  integrations: [mdx(), sitemap({ filter: isInSitemap })],
+  markdown: {
+    // Both themes are emitted as CSS variables; base.css picks one by [data-theme].
+    shikiConfig: { themes: { light: deskDay, dark: deskNight }, defaultColor: false },
+  },
   trailingSlash: 'ignore',
   devToolbar: { enabled: false },
   build: {

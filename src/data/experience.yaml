@@ -1,0 +1,38 @@
+# Experience timeline. Read by the `experience` collection and, later, the
+# wall calendar (one page per entry). Newest first by `order`.
+# Only years that can be checked are used; add months when you have them.
+
+- id: iicpc-2026
+  order: 1
+  start: '2026-12'
+  title: IICPC Hackathon
+  org: AI Interviewer
+
+- id: atlas-2026
+  order: 2
+  start: '2026'
+  title: Atlas, a RISC-V simulator
+  org: Personal project
+  href: https://github.com/asishreddymallu/Atlas
+
+- id: sih-2026
+  order: 3
+  start: '2026'
+  title: Smart India Hackathon
+  org: Team VERTEX
+  href: https://github.com/Neoeon-dev/VERTEX
+
+- id: kla-2026
+  order: 4
+  start: '2026'
+  title: KLA Image Restoration challenge
+  org: Team entry
+  href: https://github.com/asishreddymallu/KLA-Image-Restoration
+
+- id: iith
+  order: 5
+  start: '2025'
+  end: '2029'
+  expected: true
+  title: B.Tech, Computer Science and Engineering
+  org: IIT Hyderabad

@@ -18,6 +18,9 @@ html {
 
 body {
   position: relative;
+  /* Own stacking context, so the z-index -1 layers below paint above the
+     body background instead of underneath it. */
+  isolation: isolate;
   margin: 0;
   min-height: 100svh;
   overflow-x: clip;
@@ -29,19 +32,29 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Paper grain (day) / grain under the lamp pool (night). */
-body::before {
+/* Grain colour per theme: dark specks on paper by day, pale specks by night. */
+:root,
+[data-theme='light'] {
+  --grain-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+[data-theme='dark'] {
+  --grain-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.96 0 0 0 0 0.93 0 0 0 0 0.88 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Two fixed layers between the body background and the content:
+   ::before is the lamp pool (night only), ::after is the grain on top of it. */
+body::before,
+body::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  opacity: var(--grain-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-[data-theme='dark'] body {
-  /* Eased multi-stop pool of lamp light from the top left. */
+[data-theme='dark'] body::before {
+  /* Eased multi-stop pool of lamp light from the top left of the viewport. */
   background-image: radial-gradient(
     ellipse 90% 60% at 12% 0%,
     oklch(from var(--lamp) l c h / 0.1) 0%,
@@ -50,7 +63,11 @@ body::before {
     oklch(from var(--lamp) l c h / 0.01) 70%,
     transparent 100%
   );
-  background-repeat: no-repeat;
+}
+
+body::after {
+  opacity: var(--grain-opacity);
+  background-image: var(--grain-image);
 }
 
 h1,

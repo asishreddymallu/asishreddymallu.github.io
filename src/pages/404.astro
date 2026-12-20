@@ -1,0 +1,94 @@
+---
+/**
+ * GitHub Pages serves this file, with a 404 status, for any address that
+ * does not exist. It keeps the site's look and offers the two real ways in.
+ */
+import Footer from '../components/quick/Footer.astro';
+import TopBar from '../components/quick/TopBar.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../lib/url';
+---
+
+<BaseLayout
+  title="Page not found | Asish Reddy Mallu"
+  description="This address does not lead anywhere on Asish Reddy Mallu's site. Go to the home page or the Quick view."
+  noindex
+>
+  <TopBar />
+  <main id="main" tabindex="-1" class="lost container">
+    <p class="mono code">404</p>
+    <h1>Page not found</h1>
+    <p class="note">
+      Nothing lives at this address. It may have moved when the site was rebuilt, or the link may
+      have a typo.
+    </p>
+    <div class="actions">
+      <a class="cta" href={withBase('/')}>Home</a>
+      <a class="secondary" href={withBase('quick/')}>Quick view</a>
+    </div>
+  </main>
+  <Footer />
+</BaseLayout>
+
+<style>
+  .lost {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-8) var(--space-9);
+  }
+
+  .lost:focus {
+    outline: none;
+  }
+
+  .code {
+    color: var(--muted);
+  }
+
+  h1 {
+    font-size: var(--text-display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .note {
+    max-width: var(--measure);
+    color: var(--muted);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    margin-top: var(--space-4);
+  }
+
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-control);
+    background: var(--lamp);
+    color: var(--on-lamp);
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow:
+      0 1px 0 oklch(from var(--lamp) calc(l - 0.18) c h),
+      0 10px 24px -12px oklch(from var(--lamp) calc(l - 0.2) c h / 0.7);
+    transition: scale var(--dur-fast) var(--ease-out);
+  }
+
+  .cta:active {
+    scale: 0.97;
+  }
+
+  .secondary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+  }
+</style>

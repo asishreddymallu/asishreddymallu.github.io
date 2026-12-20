@@ -6,15 +6,32 @@ import '../styles/tokens.css';
 import '../styles/base.css';
 import manropeLatin from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import { THEME_STORAGE_KEY } from '../lib/theme';
+import { absoluteUrl } from '../lib/seo';
 import { withBase } from '../lib/url';
 
 interface Props {
   title: string;
   description: string;
+  /** Site path of the canonical page, when it is not this page (e.g. "/"). */
+  canonicalPath?: string;
+  /** Keeps the page out of search results and leaves it without a canonical. */
+  noindex?: boolean;
 }
 
-const { title, description } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const OG_IMAGE_WIDTH = 1200;
+const OG_IMAGE_HEIGHT = 630;
+const OG_IMAGE_ALT = 'Asish Reddy Mallu, Computer Science, IIT Hyderabad';
+
+const { title, description, canonicalPath, noindex = false } = Astro.props;
+const site = Astro.site;
+if (!site) throw new Error('astro.config.mjs needs a `site` for canonical and image URLs.');
+const base = import.meta.env.BASE_URL;
+const canonical = noindex
+  ? null
+  : canonicalPath !== undefined
+    ? absoluteUrl(canonicalPath, site, base)
+    : new URL(Astro.url.pathname, site).href;
+const ogImage = absoluteUrl('og.png', site, base);
 ---
 
 <!doctype html>
@@ -24,14 +41,26 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    {noindex && <meta name="robots" content="noindex" />}
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content={String(OG_IMAGE_WIDTH)} />
+    <meta property="og:image:height" content={String(OG_IMAGE_HEIGHT)} />
+    <meta property="og:image:alt" content={OG_IMAGE_ALT} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={OG_IMAGE_ALT} />
     <meta name="theme-color" content="#F3EEE4" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#14120F" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href={withBase('favicon.svg')} />
     <link rel="icon" type="image/png" href={withBase('favicon.png')} />
+    <link rel="apple-touch-icon" sizes="180x180" href={withBase('apple-touch-icon.png')} />
+    <link rel="sitemap" href={withBase('sitemap-index.xml')} />
     <link rel="preload" href={manropeLatin} as="font" type="font/woff2" crossorigin />
     <!-- Set the theme before first paint. Mirrors resolveTheme() in src/lib/theme.ts. -->
     <script is:inline define:vars={{ key: THEME_STORAGE_KEY }}>

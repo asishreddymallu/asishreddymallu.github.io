@@ -13,9 +13,11 @@
     "check": "astro check",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "assets": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
@@ -30,6 +32,7 @@
     "@types/pngjs": "^6.0.5",
     "@vitest/coverage-v8": "^5.1.2",
     "pngjs": "^7.0.0",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"

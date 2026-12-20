@@ -1,5 +1,7 @@
 // @ts-check
+import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
+import { isInSitemap } from './src/lib/seo.ts';
 
 /**
  * The repo will be renamed to asishreddymallu.github.io before the first
@@ -13,6 +15,7 @@ export const BASE = '/';
 export default defineConfig({
   site: SITE,
   base: BASE,
+  integrations: [sitemap({ filter: isInSitemap })],
   trailingSlash: 'ignore',
   devToolbar: { enabled: false },
   build: {

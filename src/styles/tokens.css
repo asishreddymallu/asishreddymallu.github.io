@@ -1,0 +1,97 @@
+/*
+ * Design tokens from DESIGN.md. Only these colours; every tint or shade of
+ * an accent keeps its hue (derived with relative oklch colour, same h).
+ * Light is the default on :root; the inline script in BaseLayout sets
+ * data-theme before first paint.
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #F3EEE4;
+  --surface: #FFFDF8;
+  --text: #1C1A17;
+  --muted: #6B645A;
+  --lamp: #E39B2D;
+  --ball: #B23A2E;
+  --screen: #2F7F7A;
+
+  /* Darker shades of the same hue, for text and focus on light paper. */
+  --lamp-ink: oklch(from var(--lamp) calc(l - 0.24) c h);
+  --screen-ink: oklch(from var(--screen) calc(l - 0.08) c h);
+  --on-lamp: var(--text);
+
+  --border: color-mix(in oklch, var(--text) 13%, var(--bg));
+  --shadow-tint: oklch(from var(--text) l c h / 0.14);
+  --grain-opacity: 0.06;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #14120F;
+  --surface: #1E1B17;
+  --text: #EFE8DA;
+  --muted: #A39A8B;
+  --lamp: #F2A541;
+  --ball: #D0533F;
+  --screen: #4FA39D;
+
+  --lamp-ink: var(--lamp);
+  --screen-ink: var(--screen);
+  --on-lamp: #14120F;
+
+  --border: color-mix(in oklch, var(--text) 14%, var(--bg));
+  --shadow-tint: oklch(from var(--bg) calc(l - 0.05) c h / 0.6);
+  --grain-opacity: 0.08;
+}
+
+:root {
+  /* Type */
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-body: 'Manrope Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', monospace;
+  --text-display: clamp(2.5rem, 6vw, 5.5rem);
+  --text-title: clamp(1.75rem, 3.2vw, 2.5rem);
+  --text-body: 1.0625rem;
+  --text-label: 0.8125rem;
+  --measure: 68ch;
+
+  /* Layout */
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --container: 72rem;
+
+  /* 8 px spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+  --space-10: 8rem;
+
+  /* Shape */
+  --radius-control: 6px;
+  --radius-panel: 14px;
+  --shadow-panel:
+    0 1px 1px var(--shadow-tint),
+    0 6px 16px -6px var(--shadow-tint),
+    0 18px 40px -20px var(--shadow-tint);
+
+  /* Motion (CLAUDE.md): UI under 300 ms, exits ~20% faster, never linear */
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-exit: 190ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --text-body: 1rem;
+  }
+}

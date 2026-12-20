@@ -1,0 +1,61 @@
+# Skills, each backed by what proves it (DESIGN.md: no self-rated bars).
+# Every proof below is checked against a repo README or a public profile.
+# Read by the `skills` collection and, later, the notebook.
+
+- id: cpp
+  order: 1
+  skill: C++
+  proof:
+    - label: Codeforces, handle Asish_Uchiha
+      href: https://codeforces.com/profile/Asish_Uchiha
+    - label: Atlas, a RISC-V simulator in C++20 and Qt 6
+      href: https://github.com/asishreddymallu/Atlas
+    - label: DSA lab
+
+- id: computer-architecture
+  order: 2
+  skill: Computer architecture
+  proof:
+    - label: Atlas, with five-stage pipelines, hazard and forwarding views and a cache lab
+      href: https://github.com/asishreddymallu/Atlas
+
+- id: typescript
+  order: 3
+  skill: TypeScript
+  proof:
+    - label: Digital Circuits Suite, vanilla TypeScript bundled with esbuild
+      href: https://github.com/asishreddymallu/DigitalCircuits
+    - label: This site, built with Astro
+      href: https://github.com/asishreddymallu/asishreddymallu.github.io
+
+- id: digital-logic
+  order: 4
+  skill: Digital logic
+  proof:
+    - label: Digital Circuits Suite, with Quine-McCluskey, K-maps and 18 combinational circuits
+      href: https://asishreddymallu.github.io/DigitalCircuits/
+
+- id: python
+  order: 5
+  skill: Python
+  proof:
+    - label: KLA Image Restoration, in PyTorch
+      href: https://github.com/asishreddymallu/KLA-Image-Restoration
+    - label: Digital Circuits Suite backend, in FastAPI
+      href: https://github.com/asishreddymallu/DigitalCircuits
+
+- id: deep-learning
+  order: 6
+  skill: Deep learning
+  proof:
+    - label: KLA Image Restoration, a hybrid U-Net and Transformer for denoising and upscaling
+      href: https://github.com/asishreddymallu/KLA-Image-Restoration
+
+- id: testing
+  order: 7
+  skill: Testing
+  proof:
+    - label: Atlas, 4,363 GoogleTest tests
+      href: https://github.com/asishreddymallu/Atlas
+    - label: Digital Circuits Suite, Vitest and pytest
+      href: https://github.com/asishreddymallu/DigitalCircuits

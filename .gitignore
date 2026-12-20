@@ -1,2 +1,7 @@
 node_modules/
 .npm/
+dist/
+.astro/
+coverage/
+playwright-report/
+test-results/

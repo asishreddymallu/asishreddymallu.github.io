@@ -1,0 +1,15 @@
+---
+/**
+ * Until the 3D desk lands (Phase 3) the home page shows the Quick view.
+ * A meta-refresh redirect would be worse for users and search engines.
+ */
+import QuickView from '../components/quick/QuickView.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Asish Reddy Mallu | Computer Science, IIT Hyderabad"
+  description="Asish Reddy Mallu, Computer Science at IIT Hyderabad: a RISC-V simulator, a digital logic suite, hackathon builds, and how to get in touch."
+>
+  <QuickView />
+</BaseLayout>

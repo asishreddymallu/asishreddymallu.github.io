@@ -1,0 +1,47 @@
+# Achievements from DESIGN.md. Read by the `achievements` collection and,
+# later, the trophy shelf (a new entry = a new trophy).
+# Hackathon results (rank, finalist, etc.) are not stated anywhere I could
+# check, so the entries name the event and the build without claiming one.
+
+- id: jee-advanced-2025
+  order: 1
+  kind: exam
+  title: JEE Advanced 2025
+  detail: All India Rank 673
+  year: 2025
+
+- id: jee-main-2025
+  order: 2
+  kind: exam
+  title: JEE Main 2025
+  detail: All India Rank 1233
+  year: 2025
+
+- id: handball-nationals
+  order: 3
+  kind: sport
+  title: Handball Nationals
+  detail: Played at the Nationals in Class X
+
+- id: sih-vertex
+  order: 4
+  kind: hackathon
+  title: Smart India Hackathon 2026
+  detail: Team VERTEX, problem SIH26106, built MailTrace for email forensics
+  year: 2026
+  href: https://github.com/Neoeon-dev/VERTEX
+
+- id: kla-image-restoration
+  order: 5
+  kind: hackathon
+  title: KLA Image Restoration challenge
+  detail: Team entry, 28.66 dB PSNR and 0.947 SSIM on validation
+  year: 2026
+  href: https://github.com/asishreddymallu/KLA-Image-Restoration
+
+- id: iicpc-hackathon
+  order: 6
+  kind: hackathon
+  title: IICPC Hackathon, December 2026
+  detail: Built an AI Interviewer
+  year: 2026

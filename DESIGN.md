@@ -1,0 +1,97 @@
+# DESIGN.md: Asish's Desk
+
+The portfolio is **Asish's study desk in 3D**. Every part of the site is an object on the desk.
+Visitors explore by clicking objects or by following a short guided tour. Recruiters can skip
+all of it with **Quick view**, a plain fast page.
+
+The concept is about the person, not about any one project. New projects never need a redesign:
+each one becomes a new window on the laptop and a new sticker on its lid.
+
+---
+
+## 1. Scene and object map
+
+| Object on the desk | Opens | Notes |
+| --- | --- | --- |
+| **Laptop** | Projects | Each project is a window/tab on the screen + a sticker on the lid. Added from `src/content/projects/*.md`, so a new file = a new window + sticker. Clicking a window opens its case-study page. |
+| **Notebook** | Skills | Opens with a page-turn. Skills are grouped by what proves them ("C++ → Codeforces, DSA lab"), never self-rated bars. |
+| **Trophy shelf** | Achievements | JEE Advanced 2025 AIR 673, JEE Main 2025 AIR 1233, Handball Nationals (Class X), hackathons (SIH – VERTEX, KLA Image Restoration, IICPC). New wins = new trophy. |
+| **Wall calendar** | Experience timeline | Scroll timeline; the page tears/flips per entry. |
+| **Sticky notes** on the monitor edge | Live numbers | Codeforces rating (handle Asish_Uchiha), problems solved, GitHub repos. Fetched at build time. Digits roll like an odometer. |
+| **Cricket bat + ball** | About + Q&A | The existing Q&A (why CS, Virat Kohli, perfect day) kept almost word for word. |
+| **Phone** | Contact | Email, LinkedIn, GitHub, Codeforces. Send button turns into a tick. |
+| **Printed résumé** | Résumé PDF | Paper slides out of a tray; download link. |
+| **Desk lamp** | Theme toggle | Click the lamp: light ↔ dark. The new theme spreads from the lamp like ink (dark-mode wipe). |
+| **Paper ball + bin** | Easter egg | Flick paper balls into the bin (spring physics, score counter). Never on the main path. |
+
+**Guided tour:** a "Take the tour" button flies the camera object to object (≈5 stops, skippable, `Esc` exits).
+
+**Quick view:** a toggle in the top bar, also at `/quick`. Plain HTML with the same content, same type and colours, no WebGL. This is what search engines and no-JS visitors get.
+
+## 2. Two moods = two themes
+
+| Token | Day desk (light) | Night desk (dark) | Use |
+| --- | --- | --- | --- |
+| `--bg` | `#F3EEE4` warm paper | `#14120F` warm ink | Page background |
+| `--surface` | `#FFFDF8` | `#1E1B17` | Cards, panels |
+| `--text` | `#1C1A17` | `#EFE8DA` | Body text |
+| `--muted` | `#6B645A` | `#A39A8B` | Secondary text (still ≥ 4.5:1 contrast) |
+| `--lamp` | `#E39B2D` | `#F2A541` | Primary accent: CTAs, focus, lamp glow |
+| `--ball` | `#B23A2E` | `#D0533F` | Secondary accent: highlights, the one Von Restorff element per view |
+| `--screen` | `#2F7F7A` | `#4FA39D` | Laptop-screen teal; links inside project content |
+
+Rules:
+- Only these colours. All tints/shades of an accent keep its hue.
+- Gradients are eased (multi-stop) and subtle, never harsh two-stop or rainbow.
+- Shadows are tinted with the colour beneath them (warm), never neutral grey.
+- Background texture: very light **paper grain** (day) / **grainy gradient under the lamp pool** (night). No dot grids, no radial orbs.
+- Error colour is `--ball`, always paired with an icon and words (not colour alone).
+
+## 3. Type
+
+| Role | Font | Size (desktop / mobile) |
+| --- | --- | --- |
+| Display (name, section titles) | **Fraunces** (variable, soft optical size) | clamp(2.5rem, 6vw, 5.5rem) |
+| Body | **Manrope** | 1.0625rem / 1rem, line-height 1.6 |
+| Labels, numbers, code | **JetBrains Mono** (slashed zero on) | 0.8125rem, letter-spacing 0.02em |
+
+Rules: no Inter / Geist / Space Grotesk; no em dashes in UI copy; no "it's not X, it's Y" lines; no
+emojis in UI; hang quote marks in the Q&A; nothing smaller than 13 px; buttons stay on one line.
+
+## 4. Spacing, shape, layout
+
+- 8 px spacing scale: 4, 8, 12, 16, 24, 32, 48, 64, 96, 128.
+- Radius: 6 px for small controls, 14 px for panels. Not everything rounded the same.
+- Panels that open from objects are paper/notebook-like: a slight paper texture, 1 px warm border, tinted shadow.
+- Max text width 68 ch. Every text block in a panel starts on one shared left edge.
+- Full-height sections use `svh`.
+
+## 5. Motion
+
+Follow the **Rules for Claude** in `CLAUDE.md` (durations, easing, scale 0.97, springs, reduced motion). Site-specific motion:
+
+| Moment | Motion |
+| --- | --- |
+| First load | Lamp flickers on (≤ 600 ms), then the name rises with a mask; loader is a small "pencil writing" line, not a spinner. |
+| Hero line | "Asish Reddy Mallu" + rotating word: "builds software" / "solves problems" / "competes on Codeforces". |
+| Hover on object | Object lifts 4–6 px with a soft spring, cursor-origin glow, label tooltip (first tooltip delayed, the rest instant). |
+| Open object | Camera eases to the object (≈ 700 ms, ease-in-out, along an arc); panel opens from the object's screen position (origin awareness). |
+| Close | Reverse, 20% faster. `Esc` and a visible close button always work. |
+| Theme | Lamp click → ink wipe from the lamp. |
+| Numbers | Odometer roll, once, when visible. |
+| Idle | Very slow ambient motion only (steam from a mug, screen flicker). Nothing loops fast. |
+
+## 6. Mobile
+
+Recompose, don't shrink. On phones (< 768 px):
+- The desk becomes a **vertical shelf** of objects you swipe through (one object fills the frame).
+- Device tilt adds a slight parallax (only after permission; falls back to touch drag).
+- Quick view is the default on very slow connections (`navigator.connection.saveData`).
+
+## 7. Performance and accessibility budgets
+
+- Lighthouse ≥ 95 for performance and accessibility on the Quick view; ≥ 85 performance on the 3D view.
+- Initial load ≤ 1.5 MB. The 3D scene lazy-loads after a static poster image of the desk is shown.
+- Models: stylised low-poly, glTF with meshopt/Draco compression, baked lighting where possible.
+- Every object is reachable by keyboard (Tab order follows the tour), has an accessible name, and its panel is a proper dialog.
+- `prefers-reduced-motion`: no camera flights (cut instead), no idle motion.

@@ -1,7 +1,13 @@
 ---
-import { Image } from 'astro:assets';
-import { render } from 'astro:content';
+/**
+ * Quick view projects: one row each with the summary, one verified
+ * headline number and a link to the case study. The row title shares its
+ * data-morph name with the case-study heading, so it morphs there (the
+ * script in BaseLayout names only titles on screen).
+ */
 import { getPublishedProjects } from '../../lib/astro/collections';
+import { projectPath, transitionName } from '../../lib/projects';
+import { withBase } from '../../lib/url';
 import Section from './Section.astro';
 
 interface Props {
@@ -9,18 +15,13 @@ interface Props {
 }
 
 const { index } = Astro.props;
-const projects = await Promise.all(
-  (await getPublishedProjects()).map(async (project) => ({
-    project,
-    Content: (await render(project)).Content,
-  })),
-);
+const projects = await getPublishedProjects();
 ---
 
 <Section id="projects" title="Projects" index={index}>
   <ol class="rows">
     {
-      projects.map(({ project: { id, data }, Content }) => (
+      projects.map(({ id, data }) => (
         <li class="row">
           <p class="row-meta mono">
             <span>{data.year}</span>
@@ -28,43 +29,20 @@ const projects = await Promise.all(
             {data.private && <span>Private code</span>}
           </p>
           <article class="row-body" aria-labelledby={`project-${id}`}>
-            <h3 id={`project-${id}`}>{data.title}</h3>
+            <h3 id={`project-${id}`} data-morph={transitionName(id)}>
+              {data.title}
+            </h3>
             <p class="summary">{data.summary}</p>
             {data.role && <p class="role">My part: {data.role}</p>}
-            <ul class="stack mono" aria-label={`Built with`}>
-              {data.stack.map((tool) => (
-                <li>{tool}</li>
-              ))}
-            </ul>
-            {data.screenshots[0] && (
-              <Image
-                class="shot"
-                src={data.screenshots[0].src}
-                alt={data.screenshots[0].alt}
-                widths={[480, 960]}
-                sizes="(min-width: 768px) 40rem, 100vw"
-              />
-            )}
-            <div class="links">
-              {data.repo && (
-                <a href={data.repo}>
-                  Code<span class="visually-hidden"> for {data.title}</span>
-                </a>
-              )}
-              {data.demo && (
-                <a href={data.demo}>
-                  Live demo<span class="visually-hidden"> of {data.title}</span>
-                </a>
-              )}
-            </div>
-            <details class="case-study">
-              <summary>
-                Case study<span class="visually-hidden">: {data.title}</span>
-              </summary>
-              <div class="prose">
-                <Content />
-              </div>
-            </details>
+            {data.headline && <p class="headline mono">{data.headline}</p>}
+            {/* The label keeps the visible words first, so voice control still matches them. */}
+            <a
+              class="read"
+              href={withBase(projectPath(id))}
+              aria-label={`Read the case study: ${data.title}`}
+            >
+              Read the case study
+            </a>
           </article>
         </li>
       ))
@@ -74,6 +52,7 @@ const projects = await Promise.all(
 
 <style>
   h3 {
+    justify-self: start;
     font-size: 1.5rem;
   }
 
@@ -86,99 +65,20 @@ const projects = await Promise.all(
     color: var(--muted);
   }
 
-  .stack {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    color: var(--muted);
-  }
-
-  .stack li {
+  .headline {
+    justify-self: start;
     padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--border);
     border-radius: var(--radius-control);
+    background: oklch(from var(--lamp) l c h / 0.14);
+    color: var(--text);
   }
 
-  .shot {
-    width: 100%;
-    max-width: 40rem;
-    height: auto;
-    border-radius: var(--radius-panel);
-    border: 1px solid var(--border);
-  }
-
-  .links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-5);
-    font-weight: 600;
-  }
-
-  .links a {
+  .read {
+    justify-self: start;
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     color: var(--screen-ink);
-  }
-
-  .case-study {
-    max-width: var(--measure);
-  }
-
-  .case-study summary {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: 44px;
-    cursor: pointer;
     font-weight: 600;
-    list-style: none;
-  }
-
-  .case-study summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .case-study summary::before {
-    content: '';
-    width: 0.5em;
-    height: 0.5em;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    rotate: -45deg;
-    transition: rotate var(--dur-base) var(--ease-out);
-  }
-
-  .case-study[open] summary::before {
-    rotate: 45deg;
-  }
-
-  .case-study::details-content {
-    height: 0;
-    overflow: clip;
-    transition:
-      height var(--dur-base) var(--ease-out),
-      content-visibility var(--dur-base) allow-discrete;
-  }
-
-  .case-study[open]::details-content {
-    height: auto;
-  }
-
-  .prose {
-    display: grid;
-    gap: var(--space-3);
-    padding-block: var(--space-2) var(--space-4);
-  }
-
-  .prose :global(ul) {
-    display: grid;
-    gap: var(--space-2);
-    padding-left: var(--space-5);
-    list-style: disc;
-  }
-
-  .prose :global(code) {
-    font-size: 0.9em;
   }
 </style>

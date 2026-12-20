@@ -1,0 +1,53 @@
+---
+title: MailTrace (team VERTEX)
+summary: Smart India Hackathon 2026 team entry (SIH26106), email forensics that traces relay paths, checks SPF, DKIM and DMARC and scores phishing risk.
+headline: Team project · Smart India Hackathon 2026 (SIH26106)
+stack: [Python, FastAPI, React, PostgreSQL, Tailwind CSS]
+year: 2026
+order: 4
+team: true
+repo: https://github.com/Neoeon-dev/VERTEX
+sticker: { label: SIH 2026, accent: ball }
+screenshots:
+  - src: ../../assets/projects/vertex/upload-screen.webp
+    alt: The MailTrace Analyze Email screen, with a drop zone for a .eml file of up to 10 MB, cards for MIME parsing, SPF, DKIM and DMARC checks and risk scoring, and a sidebar with Upload Email, Analyzed Emails, Investigation Cases, Threat Correlation and Audit Ledger.
+    caption: Team project. The upload screen of the team's demo, where an investigation starts.
+---
+
+import VertexArchitecture from '../../components/diagrams/VertexArchitecture.astro';
+
+## Problem
+
+Smart India Hackathon 2026 problem statement SIH26106 asks for an email threat detection
+and forensic platform. The team's README names four gaps in the tools investigators use:
+they depend on cloud reputation services that fail in air-gapped labs, they give scores
+without reasons, they can alter the original email and break its chain of custody, and they
+look at each email alone instead of across incidents.
+
+## What I built
+
+This is a team project. Upload a suspicious `.eml` file and MailTrace hashes its raw bytes
+with SHA-256 before parsing anything, then:
+
+- checks SPF, DKIM and DMARC with its own DNS queries, rebuilds the relay path from the
+  `Received` headers and looks up every IP and domain;
+- flags lookalike domains and homoglyphs, and analyses URLs and attachments without ever
+  opening or running them;
+- classifies the text with TF-IDF features and logistic regression, next to six signals
+  that say why, such as urgency language or a request for credentials;
+- combines eight weighted categories into a risk score from 0 to 100, each part explained;
+- links emails that share an IP, a sending domain or an attachment hash into campaigns on a
+  correlation graph;
+- records every analysis in an append-only evidence chain that can be re-verified from the
+  first entry, and exports findings as a forensic PDF report.
+
+<Screenshot shot={props.screenshots[0]} />
+
+## Architecture
+
+<VertexArchitecture />
+
+## Results
+
+The README reports the backend suite at 158 of 158 tests passing, run against a separate
+PostgreSQL 16 test database.

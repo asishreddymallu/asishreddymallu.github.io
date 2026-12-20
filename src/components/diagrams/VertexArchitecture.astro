@@ -1,0 +1,58 @@
+---
+/**
+ * MailTrace (team VERTEX) architecture, from the repo's README: System
+ * Architecture, AI / ML, Risk Scoring and Evidence & Chain of Custody.
+ */
+import Diagram from '../case-study/Diagram.astro';
+---
+
+<Diagram
+  title="MailTrace architecture"
+  height={670}
+  description="A React 19 and Tailwind v4 dashboard talks to a FastAPI backend over REST. The backend hashes the raw bytes of each uploaded email with SHA-256 before anything else, then runs three engines: a forensics suite that checks SPF, DKIM and DMARC with its own DNS queries, rebuilds the Received hops, looks up IPs, GeoIP and ASN, and scans domains for homoglyphs and URLs and attachments without opening them; an AI and ML engine with TF-IDF features, a logistic-regression classifier and six explainable signals; and a cryptographic proof engine that keeps an evidence chain of SHA-256 hashes in an append-only audit ledger. A risk engine combines eight weighted categories into an explained score from 0 to 100. Everything is stored in PostgreSQL 16."
+  caption="Team project. Drawn from the repo's README."
+>
+  <rect class="box" x="0.5" y="0.5" width="359" height="58" rx="6"></rect>
+  <text class="label" x="14" y="25">React 19 dashboard</text>
+  <text class="note" x="14" y="45">upload, cases, graph, audit ledger</text>
+
+  <path class="line" d="M180 59v24"></path>
+  <text class="code" x="192" y="77">REST</text>
+
+  <rect class="box-accent" x="0.5" y="86.5" width="359" height="58" rx="6"></rect>
+  <text class="label" x="14" y="111">FastAPI backend</text>
+  <text class="note" x="14" y="131">SHA-256 of the raw bytes, first</text>
+
+  <path class="line" d="M180 145v20"></path>
+
+  <rect class="box-quiet" x="0.5" y="168.5" width="359" height="328" rx="14"></rect>
+  <text class="label" x="14" y="194">Three engines</text>
+
+  <rect class="box" x="12.5" y="206.5" width="335" height="96" rx="6"></rect>
+  <text class="label" x="26" y="231">Forensics suite</text>
+  <text class="note" x="26" y="251">SPF, DKIM, DMARC by its own DNS</text>
+  <text class="note" x="26" y="271">Received hops, IP, GeoIP, ASN</text>
+  <text class="note" x="26" y="291">homoglyphs, URLs, files unopened</text>
+
+  <rect class="box" x="12.5" y="314.5" width="335" height="78" rx="6"></rect>
+  <text class="label" x="26" y="339">AI and ML</text>
+  <text class="note" x="26" y="359">TF-IDF and logistic regression</text>
+  <text class="note" x="26" y="379">plus six explainable signals</text>
+
+  <rect class="box" x="12.5" y="404.5" width="335" height="78" rx="6"></rect>
+  <text class="label" x="26" y="429">Cryptographic proof</text>
+  <text class="note" x="26" y="449">evidence chain of SHA-256 hashes</text>
+  <text class="note" x="26" y="469">append-only, verifiable audit ledger</text>
+
+  <path class="line" d="M180 497v24"></path>
+
+  <rect class="box-accent" x="0.5" y="524.5" width="359" height="58" rx="6"></rect>
+  <text class="label" x="14" y="549">Risk score, 0 to 100</text>
+  <text class="note" x="14" y="569">8 weighted categories, each explained</text>
+
+  <path class="line" d="M180 583v24"></path>
+
+  <rect class="box" x="0.5" y="610.5" width="359" height="58" rx="6"></rect>
+  <text class="label" x="14" y="635">PostgreSQL 16</text>
+  <text class="note" x="14" y="655">SQLAlchemy 2.0, Alembic migrations</text>
+</Diagram>

@@ -14,6 +14,7 @@ const projectSchema = createProjectSchema(() => z.string());
 const publicProject = {
   title: 'Atlas',
   summary: 'A RISC-V simulator.',
+  headline: '4,363 tests',
   stack: ['C++20'],
   year: 2026,
   order: 1,
@@ -80,6 +81,27 @@ describe('project schema', () => {
 
   it('requires alt text on screenshots', () => {
     expect(issues({ ...privateProject, screenshots: [{ src: 'shot.png', alt: '' }] })).not.toEqual([]);
+  });
+
+  it('requires a headline number on published projects, for the Quick view row', () => {
+    expect(issues({ ...publicProject, headline: undefined })).toEqual([
+      'A published project needs a headline: one verified number for its Quick view row.',
+    ]);
+  });
+
+  it('lets drafts leave the headline out', () => {
+    expect(issues({ ...publicProject, headline: undefined, draft: true })).toEqual([]);
+  });
+
+  it('keeps the headline short enough for one line', () => {
+    expect(issues({ ...publicProject, headline: 'x'.repeat(73) })).not.toEqual([]);
+    expect(issues({ ...publicProject, headline: 'x'.repeat(72) })).toEqual([]);
+  });
+
+  it('accepts an optional caption on a screenshot', () => {
+    const shot = { src: 'shot.png', alt: 'The dashboard', caption: 'Team project screenshot.' };
+    expect(issues({ ...publicProject, screenshots: [shot] })).toEqual([]);
+    expect(issues({ ...publicProject, screenshots: [{ ...shot, caption: '' }] })).not.toEqual([]);
   });
 
   it('applies defaults for private, team, draft and screenshots', () => {

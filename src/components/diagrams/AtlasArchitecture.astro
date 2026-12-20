@@ -1,0 +1,59 @@
+---
+/**
+ * Atlas architecture, from the repo's docs/ARCHITECTURE.md and README:
+ * the Qt app and atlas-cli both link the atlas_core static library; the
+ * reordering scheduler is its own library behind a measured gate; the test
+ * suite and the verification oracles check the core from outside.
+ */
+import Diagram from '../case-study/Diagram.astro';
+---
+
+<Diagram
+  title="Atlas architecture"
+  height={652}
+  description="Two front ends, the Qt 6 desktop app and the atlas-cli command line, both link one static library, atlas_core. Inside it are the assembler, the processor models (single-cycle and a five-stage pipeline in four variants), the instruction, L1 data and L2 caches with LRU, FIFO or Lua replacement, and the profiler and Cache Lab. The reordering scheduler is a separate library; its gate runs the original and the suggested order on the core and offers the suggestion only when the results match in fewer cycles. The GoogleTest suite and the verification oracles check the core from outside."
+  caption="Drawn from the repo's docs/ARCHITECTURE.md."
+>
+  <rect class="box" x="0.5" y="0.5" width="170" height="58" rx="6"></rect>
+  <text class="label" x="14" y="25">Atlas app</text>
+  <text class="note" x="14" y="45">Qt 6 GUI, src/ui</text>
+
+  <rect class="box" x="189.5" y="0.5" width="170" height="58" rx="6"></rect>
+  <text class="label code" x="203" y="25">atlas-cli</text>
+  <text class="note" x="203" y="45">command line, cli/</text>
+
+  <path class="line" d="M85 59v26"></path>
+  <path class="line" d="M275 59v26"></path>
+
+  <rect class="box-accent" x="0.5" y="88.5" width="359" height="340" rx="14"></rect>
+  <text class="label code" x="14" y="114">atlas_core</text>
+  <text class="note" x="14" y="134">static library both front ends link</text>
+
+  <rect class="box" x="12.5" y="148.5" width="335" height="58" rx="6"></rect>
+  <text class="label" x="26" y="173">Assembler</text>
+  <text class="note" x="26" y="193">lexer, parser, code generator</text>
+
+  <rect class="box" x="12.5" y="216.5" width="335" height="58" rx="6"></rect>
+  <text class="label" x="26" y="241">Processor models</text>
+  <text class="note" x="26" y="261">single-cycle, and five-stage in 4 variants</text>
+
+  <rect class="box" x="12.5" y="284.5" width="335" height="58" rx="6"></rect>
+  <text class="label" x="26" y="309">Caches</text>
+  <text class="note" x="26" y="329">I$, L1 D$, L2; LRU, FIFO or a Lua policy</text>
+
+  <rect class="box" x="12.5" y="352.5" width="335" height="62" rx="6"></rect>
+  <text class="label" x="26" y="377">Profiler and Cache Lab</text>
+  <text class="note" x="26" y="398">metrics labelled Measured or Modelled</text>
+
+  <path class="line" d="M180 482v-50"></path>
+
+  <rect class="box" x="0.5" y="484.5" width="359" height="74" rx="6"></rect>
+  <text class="label code" x="14" y="509">atlas_scheduler + reorder gate</text>
+  <text class="note" x="14" y="529">runs both orders on the core and offers</text>
+  <text class="note" x="14" y="547">the suggestion only if results match</text>
+
+  <rect class="box-quiet" x="0.5" y="576.5" width="359" height="74" rx="6"></rect>
+  <text class="label" x="14" y="601">Checked from outside</text>
+  <text class="note" x="14" y="621">test/: 4,363 GoogleTest tests</text>
+  <text class="note" x="14" y="639">verification/: spec, IEEE 754 and cache oracles</text>
+</Diagram>

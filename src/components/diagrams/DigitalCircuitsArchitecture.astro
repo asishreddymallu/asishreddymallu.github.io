@@ -1,0 +1,67 @@
+---
+/**
+ * Digital Circuits Suite architecture, from the repo's README (System
+ * Architecture, Data Flow B, Design Decisions 3 and 4) and its source:
+ * Web1, Web3 and Web4 import shared/ts; Web2 and Web5 do not. Word problems
+ * go to the FastAPI backend, which never trusts Gemini's answer.
+ */
+import Diagram from '../case-study/Diagram.astro';
+---
+
+<Diagram
+  title="Digital Circuits Suite architecture"
+  height={766}
+  description="Five static apps run in the browser from GitHub Pages. The Boolean Logic Solver, the 7-segment simulator and the logic playground share one TypeScript library, shared/ts, with the Boolean AST, the parser, the Quine-McCluskey minimiser and the Verilog, C and LaTeX exporters; the circuits and sequential simulators have their own code. Only word problems leave the browser: the solver posts them to a FastAPI backend on Render, which holds the Gemini key. Input already written as minterms is parsed directly with no model call. Otherwise Gemini drafts an expression, and the backend evaluates it for every input combination to produce the minterms itself, rejecting constant 0 or 1 answers and bad variable names with one retry. The variables, minterms and don't cares go back into the solver's usual pipeline."
+  caption="Drawn from the repo's README and source."
+>
+  <rect class="box-quiet" x="0.5" y="0.5" width="359" height="286" rx="14"></rect>
+  <text class="label" x="14" y="26">In the browser</text>
+  <text class="note" x="14" y="46">static pages on GitHub Pages</text>
+
+  <rect class="box" x="12.5" y="60.5" width="335" height="58" rx="6"></rect>
+  <text class="label" x="26" y="85">Solver, 7-segment, Playground</text>
+  <text class="note" x="26" y="105">Web1, Web3 and Web4</text>
+
+  <path class="line" d="M180 119v20"></path>
+
+  <rect class="box-accent" x="12.5" y="142.5" width="335" height="58" rx="6"></rect>
+  <text class="label code" x="26" y="167">shared/ts</text>
+  <text class="note" x="26" y="187">AST, parser, QM minimiser, exporters</text>
+
+  <rect class="box" x="12.5" y="214.5" width="335" height="58" rx="6"></rect>
+  <text class="label" x="26" y="239">Circuits and Sequential</text>
+  <text class="note" x="26" y="259">Web2 and Web5, their own code</text>
+
+  <path class="line" d="M40 287v56"></path>
+  <text class="note" x="56" y="311">word problems from the Solver</text>
+  <text class="code" x="56" y="331">POST /api/solve-boolean</text>
+
+  <rect class="box" x="0.5" y="346.5" width="359" height="316" rx="14"></rect>
+  <text class="label" x="14" y="372">FastAPI on Render</text>
+  <text class="note" x="14" y="392">the Gemini key never reaches the browser</text>
+
+  <rect class="box" x="12.5" y="406.5" width="335" height="58" rx="6"></rect>
+  <text class="label" x="26" y="431">Minterms already given</text>
+  <text class="note" x="26" y="451">parsed at once, no model call</text>
+
+  <path class="line" d="M180 465v20"></path>
+  <text class="note" x="192" y="481">otherwise</text>
+
+  <rect class="box" x="12.5" y="488.5" width="335" height="58" rx="6"></rect>
+  <text class="label" x="26" y="513">Gemini drafts an expression</text>
+  <text class="note" x="26" y="533">with the variables it found</text>
+
+  <path class="line" d="M180 547v20"></path>
+
+  <rect class="box-accent" x="12.5" y="570.5" width="335" height="78" rx="6"></rect>
+  <text class="label" x="26" y="595">Checked here, never trusted</text>
+  <text class="note" x="26" y="615">every input combination evaluated</text>
+  <text class="note" x="26" y="635">constant 0 or 1, bad names: one retry</text>
+
+  <path class="line" d="M180 649v54"></path>
+  <path class="line" d="M348 435h5v245H200v23"></path>
+
+  <rect class="box" x="0.5" y="706.5" width="359" height="58" rx="6"></rect>
+  <text class="label code" x="14" y="731">variables, minterms, dont_cares</text>
+  <text class="note" x="14" y="751">then the solver's usual pipeline</text>
+</Diagram>

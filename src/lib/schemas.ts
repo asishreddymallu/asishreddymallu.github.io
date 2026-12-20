@@ -14,6 +14,7 @@ export const ACCENTS = ['lamp', 'ball', 'screen'] as const;
 export const ACHIEVEMENT_KINDS = ['exam', 'sport', 'hackathon'] as const;
 
 const SUMMARY_MAX_LENGTH = 160;
+const HEADLINE_MAX_LENGTH = 72;
 const STICKER_LABEL_MAX_LENGTH = 12;
 
 /**
@@ -21,6 +22,7 @@ const STICKER_LABEL_MAX_LENGTH = 12;
  * and a plain string schema in tests.
  *
  * Rules for published (non-draft) projects:
+ *  - every project has a headline number for its Quick view row;
  *  - public projects need a repo or a demo link;
  *  - private projects need at least one screenshot (and a case-study body,
  *    checked in src/lib/projects.ts because the body is not frontmatter);
@@ -31,6 +33,8 @@ export function createProjectSchema<T extends z.ZodType>(image: () => T) {
     .object({
       title: text,
       summary: text.max(SUMMARY_MAX_LENGTH),
+      /** One verified number for the Quick view row, e.g. "4,363 tests". */
+      headline: text.max(HEADLINE_MAX_LENGTH).optional(),
       stack: z.array(text).min(1),
       year: z.number().int().min(2000).max(2100),
       order: z.number().int(),
@@ -43,7 +47,9 @@ export function createProjectSchema<T extends z.ZodType>(image: () => T) {
         label: text.max(STICKER_LABEL_MAX_LENGTH),
         accent: z.enum(ACCENTS),
       }),
-      screenshots: z.array(z.object({ src: image(), alt: text })).default([]),
+      screenshots: z
+        .array(z.object({ src: image(), alt: text, caption: text.optional() }))
+        .default([]),
       draft: z.boolean().default(false),
     })
     .superRefine((project, ctx) => {
@@ -55,6 +61,13 @@ export function createProjectSchema<T extends z.ZodType>(image: () => T) {
         });
       }
       if (project.draft) return;
+      if (!project.headline) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['headline'],
+          message: 'A published project needs a headline: one verified number for its Quick view row.',
+        });
+      }
       if (!project.private && !project.repo && !project.demo) {
         ctx.addIssue({
           code: 'custom',

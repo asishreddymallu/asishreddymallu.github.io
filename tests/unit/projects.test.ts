@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   assertCaseStudy,
   MIN_CASE_STUDY_LENGTH,
+  neighbours,
+  projectPath,
   publishedProjects,
+  transitionName,
   type ProjectEntryLike,
 } from '../../src/lib/projects';
 
@@ -60,5 +63,48 @@ describe('assertCaseStudy', () => {
   it('treats a missing body as empty', () => {
     const noBody = { ...entry('a', { private: true }), body: undefined };
     expect(() => assertCaseStudy(noBody)).toThrow(/case-study/);
+  });
+});
+
+describe('projectPath', () => {
+  it('is the case-study path under /projects/, with a trailing slash', () => {
+    expect(projectPath('atlas')).toBe('projects/atlas/');
+  });
+});
+
+describe('transitionName', () => {
+  it('names the title morph after the project id', () => {
+    expect(transitionName('kla-image-restoration')).toBe('project-title-kla-image-restoration');
+  });
+
+  it('turns characters a CSS name cannot hold into hyphens', () => {
+    expect(transitionName('a b/c.d')).toBe('project-title-a-b-c-d');
+  });
+});
+
+describe('neighbours', () => {
+  const list = [entry('a'), entry('b'), entry('c')];
+
+  it('gives the previous and the next project in display order', () => {
+    const { previous, next } = neighbours(list, 'b');
+    expect([previous?.id, next?.id]).toEqual(['a', 'c']);
+  });
+
+  it('has no previous project for the first one, and does not wrap around', () => {
+    const { previous, next } = neighbours(list, 'a');
+    expect([previous, next?.id]).toEqual([undefined, 'b']);
+  });
+
+  it('has no next project for the last one', () => {
+    const { previous, next } = neighbours(list, 'c');
+    expect([previous?.id, next]).toEqual(['b', undefined]);
+  });
+
+  it('has neither for a single project', () => {
+    expect(neighbours([entry('a')], 'a')).toEqual({ previous: undefined, next: undefined });
+  });
+
+  it('fails loudly for an id that is not in the list', () => {
+    expect(() => neighbours(list, 'zzz')).toThrow(/zzz/);
   });
 });

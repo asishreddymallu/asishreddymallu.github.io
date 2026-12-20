@@ -1,0 +1,128 @@
+---
+/**
+ * The end of a case study: the previous and next projects in display order
+ * (no wrap-around), then the way to get in touch, which is the one
+ * lamp-coloured element on the page.
+ */
+import { projectPath } from '../../lib/projects';
+import { withBase } from '../../lib/url';
+
+interface Neighbour {
+  id: string;
+  data: { title: string };
+}
+
+interface Props {
+  previous: Neighbour | undefined;
+  next: Neighbour | undefined;
+}
+
+const { previous, next } = Astro.props;
+---
+
+<nav class="more" aria-label="More projects">
+  <div class="pair">
+    {
+      previous && (
+        <a class="step" rel="prev" href={withBase(projectPath(previous.id))}>
+          <span class="mono label">Previous project</span>
+          <span class="name">{previous.data.title}</span>
+        </a>
+      )
+    }
+    {
+      next && (
+        <a class="step next" rel="next" href={withBase(projectPath(next.id))}>
+          <span class="mono label">Next project</span>
+          <span class="name">{next.data.title}</span>
+        </a>
+      )
+    }
+  </div>
+  <div class="contact">
+    <p>Questions about this project, or something to build together?</p>
+    <a class="cta" href={withBase('/#contact')}>Get in touch</a>
+  </div>
+</nav>
+
+<style>
+  .more {
+    display: grid;
+    gap: var(--space-7);
+    padding-block: var(--space-8);
+    border-top: 1px solid var(--border);
+  }
+
+  .pair {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .step {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    text-decoration: none;
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .step:hover {
+    border-color: var(--muted);
+  }
+
+  .label {
+    color: var(--muted);
+  }
+
+  .name {
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    line-height: 1.2;
+  }
+
+  .contact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-5);
+  }
+
+  .contact p {
+    max-width: var(--measure);
+  }
+
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-control);
+    background: var(--lamp);
+    color: var(--on-lamp);
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+    box-shadow:
+      0 1px 0 oklch(from var(--lamp) calc(l - 0.18) c h),
+      0 10px 24px -12px oklch(from var(--lamp) calc(l - 0.2) c h / 0.7);
+    transition: scale var(--dur-fast) var(--ease-out);
+  }
+
+  .cta:active {
+    scale: 0.97;
+  }
+
+  @media (min-width: 768px) {
+    .pair {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .next {
+      grid-column: 2;
+      text-align: right;
+    }
+  }
+</style>

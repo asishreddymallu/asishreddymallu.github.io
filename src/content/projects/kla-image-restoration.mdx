@@ -1,0 +1,62 @@
+---
+title: KLA Image Restoration
+summary: Team entry for the KLA challenge, a hybrid U-Net and Transformer that denoises and upscales 128×128 inspection images to 256×256.
+headline: 28.66 dB PSNR on 320 real validation images
+stack: [Python, PyTorch, NumPy]
+year: 2026
+order: 3
+team: true
+repo: https://github.com/asishreddymallu/KLA-Image-Restoration
+sticker: { label: U-Net, accent: ball }
+---
+
+import KlaArchitecture from '../../components/diagrams/KlaArchitecture.astro';
+
+## Problem
+
+The KLA challenge gives paired images: a noisy low-resolution input of 128 × 128 and a clean
+ground truth of 256 × 256. The task is to learn the mapping from one to the other, then run
+it on official test images that come without any ground truth to check against.
+
+## What I built
+
+This is a team project. The final solution has two parts:
+
+- **A restoration network:** a hybrid U-Net and Transformer with 1,573,889 trainable
+  parameters, trained in FP32. It learns only a correction: its output is added to a
+  bicubic upscale of the input.
+- **Synthetic degradation for augmentation:** a signal-dependent noise model with two
+  regimes, split at a signal level of 0.12, each with a Student-t distribution (5 degrees of
+  freedom) and its own spatial power spectrum. It was checked statistically against the
+  real KLA degradation before any training used it.
+
+Two models were trained and compared. Model A saw only the 2,560 real training pairs.
+Model B saw those plus 2,560 synthetic pairs, half and half. Both used AdamW (learning rate
+0.0002, weight decay 0.0001), batch size 8, gradient clipping at 1.0, and early stopping
+after 15 epochs without improvement, up to 100 epochs. Validation and holdout sets held real
+data only.
+
+Inference runs on a folder of `.npy` files:
+
+```bash
+python3 evaluation.py --input_dir /path/to/test --output_dir /path/to/results
+```
+
+## Architecture
+
+<KlaArchitecture />
+
+## Results
+
+Both models on the same real images, 320 in each set, from the repo's evaluation. Model B,
+with synthetic augmentation, was frozen as the final model.
+
+| Set and metric | Model A, real only | Model B, real + synthetic |
+| --- | --- | --- |
+| Validation PSNR | 28.5267 dB | 28.6574 dB |
+| Validation SSIM | 0.946104 | 0.946650 |
+| Holdout PSNR | 28.3432 dB | 28.4602 dB |
+| Holdout SSIM | 0.944051 | 0.944422 |
+
+Model B was better by more than 0.01 dB on 267 of the 320 validation images and on 257 of
+the 320 holdout images. On the holdout set Model A won on 50 and 13 were ties.

@@ -1,0 +1,79 @@
+---
+/**
+ * KLA restoration network, from model/model.py (KLAHybridRestorer with
+ * base_channels 32) and model/model_config.txt: a three-level U-Net with
+ * windowed-attention Transformer blocks, whose output is added to a
+ * bicubic upscale of the input.
+ */
+import Diagram from '../case-study/Diagram.astro';
+---
+
+<Diagram
+  title="KLA Image Restoration architecture"
+  height={700}
+  description="The noisy 1 by 128 by 128 input takes two paths. One is a plain bicubic upscale to 256 by 256. The other is a U-Net: encoder 1 has 32 channels at 128 by 128 with two convolution blocks; a stride-2 convolution leads to encoder 2, 64 channels at 64 by 64 with a convolution block and a windowed-attention Transformer block; another leads to encoder 3 and the bottleneck, 128 channels at 32 by 32 with four Transformer blocks using 4 by 4 windows and 8 heads. Pixel-shuffle upsampling leads back through decoder 2 and decoder 1, each joined to its encoder by a skip connection. A final pixel shuffle makes a 1 by 256 by 256 residual, which is added to the bicubic upscale to give the restored image."
+  caption="Drawn from model/model.py: 1,573,889 trainable parameters."
+>
+  <rect class="box" x="24.5" y="0.5" width="300" height="58" rx="6"></rect>
+  <text class="label" x="38" y="25">Noisy input</text>
+  <text class="code" x="38" y="45">1 × 128 × 128</text>
+
+  <path class="line" d="M174 59v20"></path>
+
+  <rect class="box" x="24.5" y="82.5" width="300" height="58" rx="6"></rect>
+  <text class="label" x="38" y="107">Encoder 1</text>
+  <text class="note" x="38" y="127">32 ch, 128 × 128: conv blocks</text>
+
+  <path class="line" d="M174 141v20"></path>
+  <text class="note" x="186" y="157">stride-2 conv</text>
+
+  <rect class="box" x="24.5" y="164.5" width="300" height="58" rx="6"></rect>
+  <text class="label" x="38" y="189">Encoder 2</text>
+  <text class="note" x="38" y="209">64 ch, 64 × 64: conv + attention</text>
+
+  <path class="line" d="M174 223v20"></path>
+  <text class="note" x="186" y="239">stride-2 conv</text>
+
+  <rect class="box-accent" x="24.5" y="246.5" width="300" height="78" rx="6"></rect>
+  <text class="label" x="38" y="271">Encoder 3 and bottleneck</text>
+  <text class="note" x="38" y="291">128 ch, 32 × 32: 4 Transformer</text>
+  <text class="note" x="38" y="311">blocks, 4 × 4 windows, 8 heads</text>
+
+  <path class="line" d="M174 325v20"></path>
+  <text class="note" x="186" y="341">pixel shuffle</text>
+
+  <rect class="box" x="24.5" y="348.5" width="300" height="58" rx="6"></rect>
+  <text class="label" x="38" y="373">Decoder 2</text>
+  <text class="note" x="38" y="393">64 ch: conv + attention</text>
+
+  <path class="line" d="M174 407v20"></path>
+  <text class="note" x="186" y="423">pixel shuffle</text>
+
+  <rect class="box" x="24.5" y="430.5" width="300" height="58" rx="6"></rect>
+  <text class="label" x="38" y="455">Decoder 1</text>
+  <text class="note" x="38" y="475">32 ch: conv blocks</text>
+
+  <path class="line" d="M174 489v20"></path>
+  <text class="note" x="186" y="505">pixel shuffle</text>
+
+  <rect class="box" x="24.5" y="512.5" width="300" height="58" rx="6"></rect>
+  <text class="label" x="38" y="537">Residual</text>
+  <text class="code" x="38" y="557">1 × 256 × 256</text>
+
+  <path class="line" d="M174 571v20"></path>
+  <circle class="box" cx="174" cy="604" r="12"></circle>
+  <text class="label" x="174" y="609" text-anchor="middle">+</text>
+  <path class="line" d="M174 616v21"></path>
+
+  <rect class="box-accent" x="24.5" y="640.5" width="300" height="58" rx="6"></rect>
+  <text class="label" x="38" y="665">Restored image</text>
+  <text class="code" x="38" y="685">1 × 256 × 256</text>
+
+  <!-- Skip connections from each encoder to its decoder. -->
+  <path class="line dashed" d="M24 111H8v348h13"></path>
+  <path class="line dashed" d="M24 193H15v184h6"></path>
+
+  <!-- The bicubic baseline, added to the residual at the end. -->
+  <path class="line" d="M325 29h27v575H189"></path>
+  <text class="note" transform="translate(333 74) rotate(90)">bicubic upscale × 2</text>
+</Diagram>

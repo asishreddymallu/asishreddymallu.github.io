@@ -1,0 +1,301 @@
+---
+/**
+ * One case study per published project, from src/content/projects/*.mdx.
+ * The body holds the sections in the fixed order (checked at build time);
+ * Links is built here from repo and demo, so a private repo never shows.
+ */
+import { render } from 'astro:content';
+import Footer from '../../components/quick/Footer.astro';
+import TopBar from '../../components/quick/TopBar.astro';
+import ProjectNav from '../../components/case-study/ProjectNav.astro';
+import ReadingProgress from '../../components/case-study/ReadingProgress.astro';
+import Screenshot from '../../components/case-study/Screenshot.astro';
+import TableOfContents from '../../components/case-study/TableOfContents.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPublishedProjects } from '../../lib/astro/collections';
+import { assertCaseStudyBody, LINKS_SECTION } from '../../lib/case-study';
+import { ogImageAlt, ogImagePath } from '../../lib/og';
+import { neighbours, transitionName } from '../../lib/projects';
+
+export async function getStaticPaths() {
+  const projects = await getPublishedProjects();
+  return projects.map((project) => {
+    assertCaseStudyBody(project.id, project.body ?? '');
+    return { params: { slug: project.id }, props: { project, ...neighbours(projects, project.id) } };
+  });
+}
+
+const { project, previous, next } = Astro.props;
+const { id, data } = project;
+const { Content, headings } = await render(project);
+
+const links = [
+  !data.private && data.repo ? { href: data.repo, text: 'Code on GitHub' } : undefined,
+  data.demo ? { href: data.demo, text: 'Live demo' } : undefined,
+].filter((link) => link !== undefined);
+
+const LINKS_ID = 'links';
+const toc = [
+  ...headings.filter(({ depth }) => depth === 2).map(({ slug, text }) => ({ id: slug, text })),
+  ...(links.length > 0 ? [{ id: LINKS_ID, text: LINKS_SECTION }] : []),
+];
+---
+
+<BaseLayout
+  title={`${data.title} | Asish Reddy Mallu`}
+  description={data.summary}
+  ogImage={{ path: ogImagePath(id), alt: ogImageAlt(data.title, data.summary) }}
+>
+  <ReadingProgress />
+  <TopBar />
+  <main id="main" tabindex="-1" class="container">
+    <article class="case">
+      <header class="case-head">
+        <p class="meta mono">
+          <span>{data.year}</span>
+          {data.team && <span>Team project</span>}
+          {data.private && <span>Private code</span>}
+        </p>
+        <h1 data-morph={transitionName(id)}>{data.title}</h1>
+        <p class="summary">{data.summary}</p>
+        {data.role && <p class="role">My part: {data.role}</p>}
+        <ul class="stack mono" aria-label="Built with">
+          {data.stack.map((tool) => <li>{tool}</li>)}
+        </ul>
+      </header>
+
+      <div class="layout">
+        <TableOfContents items={toc} />
+        <div class="prose">
+          <Content components={{ Screenshot }} screenshots={data.screenshots} />
+          {
+            links.length > 0 && (
+              <>
+                <h2 id={LINKS_ID}>{LINKS_SECTION}</h2>
+                <ul class="links">
+                  {links.map(({ href, text }) => (
+                    <li>
+                      <a href={href}>{text}</a>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )
+          }
+        </div>
+      </div>
+    </article>
+
+    <ProjectNav previous={previous} next={next} />
+  </main>
+  <Footer />
+</BaseLayout>
+
+<script>
+  import '../../scripts/case-study';
+  import '../../scripts/smooth-scroll';
+</script>
+
+<style>
+  main:focus {
+    outline: none;
+  }
+
+  .case-head {
+    display: grid;
+    /* minmax(0, 1fr): a long word, e.g. in the fallback font before Fraunces
+       loads, wraps instead of widening the column past a 320 px screen. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-block: var(--space-7) var(--space-8);
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    color: var(--muted);
+  }
+
+  h1 {
+    max-width: 18ch;
+    font-size: clamp(2.5rem, 5.5vw, 4.5rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.02;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+
+  .summary {
+    max-width: var(--measure);
+    font-size: clamp(1.125rem, 1.6vw, 1.3125rem);
+    line-height: 1.5;
+  }
+
+  .role {
+    max-width: var(--measure);
+    color: var(--muted);
+  }
+
+  .stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    color: var(--muted);
+  }
+
+  .stack li {
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    padding-bottom: var(--space-8);
+  }
+
+  /* Wide screens: text on the shared left edge, contents in a column to its right. */
+  @media (min-width: 1024px) {
+    .layout {
+      grid-template-columns: minmax(0, 68ch) 14rem;
+      justify-content: space-between;
+      align-items: start;
+    }
+
+    .layout > :global(.toc) {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .prose {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+
+  /* ---- Case-study body: MDX output, so the selectors are global ---- */
+
+  .prose {
+    min-width: 0;
+    max-width: var(--measure);
+  }
+
+  .prose > :global(* + *) {
+    margin-top: var(--space-4);
+  }
+
+  .prose :global(h2) {
+    margin-top: var(--space-8);
+    margin-bottom: var(--space-2);
+    font-size: var(--text-title);
+    scroll-margin-top: var(--space-6);
+  }
+
+  .prose > :global(h2:first-child) {
+    margin-top: 0;
+  }
+
+  .prose :global(h3) {
+    margin-top: var(--space-6);
+    font-size: 1.375rem;
+  }
+
+  .prose :global(a) {
+    color: var(--screen-ink);
+    text-decoration-color: currentColor;
+  }
+
+  .prose :global(:is(ul, ol):not(.links)) {
+    display: grid;
+    gap: var(--space-2);
+    padding-left: var(--space-5);
+  }
+
+  .prose :global(ul:not(.links)) {
+    list-style: disc;
+  }
+
+  .prose :global(ol) {
+    list-style: decimal;
+  }
+
+  .prose :global(:not(pre) > code) {
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+
+  /* Code blocks wrap instead of scrolling sideways. */
+  .prose :global(pre.astro-code) {
+    margin-block: var(--space-5);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-feature-settings: 'zero' 1;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .prose :global(pre.astro-code code) {
+    font-size: inherit;
+    letter-spacing: 0;
+  }
+
+  .prose :global(table) {
+    width: 100%;
+    margin-block: var(--space-5);
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+
+  /* Tighter on phones so a 3-column table of whole words fits a 288px column. */
+  .prose :global(:is(th, td)) {
+    padding: var(--space-2);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+    /* break-word, not anywhere: columns keep whole words at min-content width. */
+    overflow-wrap: break-word;
+  }
+
+  @media (min-width: 768px) {
+    .prose :global(:is(th, td)) {
+      padding-inline: var(--space-3);
+    }
+  }
+
+  .prose :global(:is(th, td):first-child) {
+    padding-left: 0;
+  }
+
+  .prose :global(th) {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    font-weight: 600;
+  }
+
+  .links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+</style>

@@ -1,0 +1,54 @@
+---
+interface Props {
+  id: string;
+  title: string;
+  /** Position in the page, shown as a mono "01" label. */
+  index: number;
+  intro?: string;
+}
+
+const { id, title, index, intro } = Astro.props;
+const headingId = `${id}-title`;
+---
+
+<section id={id} class="section container" aria-labelledby={headingId}>
+  <header class="head">
+    <span class="mono number" aria-hidden="true">{String(index).padStart(2, '0')}</span>
+    <h2 id={headingId}>{title}</h2>
+    {intro && <p class="intro">{intro}</p>}
+  </header>
+  <slot />
+</section>
+
+<style>
+  .section {
+    padding-block: var(--space-8);
+    border-top: 1px solid var(--border);
+    scroll-margin-top: var(--space-5);
+  }
+
+  .head {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
+  }
+
+  .number {
+    color: var(--muted);
+  }
+
+  h2 {
+    font-size: var(--text-title);
+  }
+
+  .intro {
+    max-width: var(--measure);
+    color: var(--muted);
+  }
+
+  @media (min-width: 768px) {
+    .section {
+      padding-block: var(--space-9);
+    }
+  }
+</style>

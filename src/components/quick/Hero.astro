@@ -1,0 +1,178 @@
+---
+import { profile } from '../../data/profile';
+import { withBase } from '../../lib/url';
+import Icon from './Icon.astro';
+
+/** Each phrase stays up this long before the next one rolls in. */
+const SECONDS_PER_WORD = 3;
+const cycle = profile.heroWords.length * SECONDS_PER_WORD;
+---
+
+<section class="hero container" aria-labelledby="hero-name">
+  <p class="mono kicker">{profile.location}</p>
+  <h1 id="hero-name">
+    <span class="mask"><span class="rise">{profile.name}</span></span>
+  </h1>
+
+  <p class="visually-hidden">{profile.heroSentence}</p>
+  <p class="line" aria-hidden="true">
+    <span class="rotator" data-hero-rotator aria-hidden="true" style={`--cycle: ${cycle}s;`}>
+      {
+        profile.heroWords.map((word, i) => (
+          <span style={`--delay: ${i * SECONDS_PER_WORD}s;`}>{word}</span>
+        ))
+      }
+    </span>
+  </p>
+
+  <p class="role">{profile.role}</p>
+
+  <div class="actions">
+    <a class="cta" href={withBase(profile.resume.href)}>
+      <Icon name="download" />
+      {profile.resume.label}
+    </a>
+    <a class="secondary" href="#contact">Get in touch</a>
+  </div>
+</section>
+
+<style>
+  .hero {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-8) var(--space-9);
+  }
+
+  .kicker,
+  .role {
+    color: var(--muted);
+  }
+
+  h1 {
+    font-size: var(--text-display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  /* Name rises out of a mask on first load. */
+  .mask {
+    display: block;
+    overflow: clip;
+    padding-block-end: 0.1em;
+  }
+
+  .rise {
+    display: block;
+    animation: rise 560ms var(--ease-out) both;
+  }
+
+  @keyframes rise {
+    from {
+      transform: translateY(105%);
+    }
+  }
+
+  .line {
+    font-family: var(--font-display);
+    font-size: var(--text-title);
+    font-variation-settings: 'SOFT' 100, 'WONK' 1;
+    line-height: 1.2;
+    color: var(--muted);
+  }
+
+  /* All phrases share one grid cell, so the width never jumps. */
+  .rotator {
+    display: inline-grid;
+  }
+
+  .rotator > span {
+    grid-area: 1 / 1;
+    opacity: 0;
+    animation: phrase var(--cycle) var(--ease-in-out) var(--delay) infinite;
+  }
+
+  /* Tuned for three phrases: each is visible for about a third of the cycle. */
+  @keyframes phrase {
+    0% {
+      opacity: 0;
+      transform: translateY(0.35em);
+      filter: blur(3px);
+    }
+    5%,
+    29% {
+      opacity: 1;
+      transform: none;
+      filter: blur(0);
+    }
+    34%,
+    100% {
+      opacity: 0;
+      transform: translateY(-0.35em);
+      filter: blur(3px);
+    }
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    margin-top: var(--space-4);
+  }
+
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-control);
+    background: var(--lamp);
+    color: var(--on-lamp);
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow:
+      0 1px 0 oklch(from var(--lamp) calc(l - 0.18) c h),
+      0 10px 24px -12px oklch(from var(--lamp) calc(l - 0.2) c h / 0.7);
+    transition:
+      scale var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out);
+  }
+
+  .cta:hover {
+    box-shadow:
+      0 1px 0 oklch(from var(--lamp) calc(l - 0.18) c h),
+      0 14px 28px -12px oklch(from var(--lamp) calc(l - 0.2) c h / 0.85);
+  }
+
+  .cta:active {
+    scale: 0.97;
+  }
+
+  .secondary {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rise {
+      animation: none;
+    }
+
+    .rotator > span {
+      animation: none;
+    }
+
+    .rotator > span:first-child {
+      opacity: 1;
+    }
+
+    .rotator > span:not(:first-child) {
+      visibility: hidden;
+    }
+  }
+</style>

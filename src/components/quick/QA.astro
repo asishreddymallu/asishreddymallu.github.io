@@ -1,0 +1,59 @@
+---
+import { getQA } from '../../lib/astro/collections';
+import Section from './Section.astro';
+
+interface Props {
+  index: number;
+}
+
+const { index } = Astro.props;
+const pairs = await getQA();
+---
+
+<Section id="qa" title="Q&A" index={index}>
+  <div class="pairs">
+    {
+      pairs.map(({ data }) => (
+        <div class="pair">
+          <h3>{data.question}</h3>
+          <p class="answer">{data.answer}</p>
+        </div>
+      ))
+    }
+  </div>
+</Section>
+
+<style>
+  .pairs {
+    display: grid;
+    gap: var(--space-7);
+    max-width: var(--measure);
+  }
+
+  .pair {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  h3 {
+    font-size: 1.375rem;
+  }
+
+  /* Hanging quote marks: the text edge stays aligned with the question. */
+  .answer {
+    position: relative;
+    color: var(--text);
+  }
+
+  .answer::before {
+    content: '\201C';
+    position: absolute;
+    right: 100%;
+    color: var(--lamp-ink);
+  }
+
+  .answer::after {
+    content: '\201D';
+    color: var(--lamp-ink);
+  }
+</style>

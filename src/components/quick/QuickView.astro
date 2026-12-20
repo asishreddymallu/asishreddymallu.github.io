@@ -1,0 +1,40 @@
+---
+/**
+ * The Quick view: every part of the desk as one plain page, no WebGL.
+ * Section order follows DESIGN.md's object map and ends on Contact
+ * (peak-end).
+ */
+import About from './About.astro';
+import Achievements from './Achievements.astro';
+import Contact from './Contact.astro';
+import Experience from './Experience.astro';
+import Footer from './Footer.astro';
+import Hero from './Hero.astro';
+import Projects from './Projects.astro';
+import QA from './QA.astro';
+import Skills from './Skills.astro';
+import TopBar from './TopBar.astro';
+---
+
+<TopBar />
+<main id="main" tabindex="-1">
+  <Hero />
+  <About index={1} />
+  <Projects index={2} />
+  <Skills index={3} />
+  <Achievements index={4} />
+  <Experience index={5} />
+  <QA index={6} />
+  <Contact index={7} />
+</main>
+<Footer />
+
+<script>
+  import '../../scripts/smooth-scroll';
+</script>
+
+<style>
+  main:focus {
+    outline: none;
+  }
+</style>

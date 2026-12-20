@@ -1,0 +1,41 @@
+---
+import { getExperience } from '../../lib/astro/collections';
+import { formatPeriod } from '../../lib/dates';
+import Section from './Section.astro';
+
+interface Props {
+  index: number;
+}
+
+const { index } = Astro.props;
+const experience = await getExperience();
+---
+
+<Section id="experience" title="Experience" index={index}>
+  <ol class="rows">
+    {
+      experience.map(({ data }) => (
+        <li class="row">
+          <p class="row-meta mono">
+            <time datetime={data.start}>{formatPeriod(data)}</time>
+          </p>
+          <div class="row-body">
+            <h3>{data.href ? <a href={data.href}>{data.title}</a> : data.title}</h3>
+            <p class="org">{data.org}</p>
+            {data.summary && <p>{data.summary}</p>}
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+</Section>
+
+<style>
+  h3 {
+    font-size: 1.25rem;
+  }
+
+  .org {
+    color: var(--muted);
+  }
+</style>

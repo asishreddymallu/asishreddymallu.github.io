@@ -7,7 +7,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { deskCamera, MIN_HIT_PX, SAFE_AREA, stopRect } from '../../src/lib/desk/framing';
 import { DESK_STOPS } from '../../src/lib/desk/layout';
-import { posterFit, posterKind, posterPath } from '../../src/lib/desk/poster';
+import { posterFileSize, posterFit, posterKind, posterPath } from '../../src/lib/desk/poster';
 import { THEMES } from '../../src/lib/theme';
 import { networkIdle, scriptsOf, threeScripts } from './page-scripts';
 
@@ -43,6 +43,10 @@ const imagePreload = (page: Page) => page.locator('link[rel="preload"][as="image
 const POSTERS_AT = '/desk/poster-';
 /** How far the poster may sit from where posterFit puts it, for the browser's rounding. */
 const PLACE_SLACK_PX = 0.5;
+/** How far the poster may sit from posterFit before the stage is measured, as a share of its width (poster.ts). */
+const EARLY_PLACE_SHARE = 0.014;
+/** Long enough for a scene chunk, once released, to mount and draw its first frame. */
+const MOUNT_SETTLE_MS = 1500;
 
 /** Every poster the page asks for from now on, by path. */
 function posterRequests(page: Page): string[] {
@@ -206,6 +210,55 @@ test.describe('on a desktop', () => {
     expect(Math.abs(left - fit.left)).toBeLessThanOrEqual(PLACE_SLACK_PX);
     expect(Math.abs(top - fit.top)).toBeLessThanOrEqual(PLACE_SLACK_PX);
   });
+
+  test('stays on the poster when the canvas loses its context while the scene loads', async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/_astro/mount.*.js', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/');
+    const desk = page.locator('[data-desk]');
+    await expect(desk).toHaveAttribute('data-desk-state', 'loading');
+    await page.locator('[data-desk] canvas').dispatchEvent('webglcontextlost');
+    await expect(desk).toHaveAttribute('data-desk-state', 'failed');
+    release();
+    await networkIdle(page);
+    await page.waitForTimeout(MOUNT_SETTLE_MS);
+    await expect(desk).toHaveAttribute('data-desk-state', 'failed');
+  });
+
+  for (const screen of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 1024 },
+  ]) {
+    test(`places the poster near the scene before the page scripts run, at ${screen.width} by ${screen.height}`, async ({
+      page,
+    }) => {
+      await page.route('**/_astro/*.js', (route) => route.abort());
+      await page.setViewportSize(screen);
+      await page.goto('/');
+      const stage = await boxOf(page.locator('[data-desk]'));
+      const kind = posterKind(stage);
+      await expect(deskMode(page)).toHaveAttribute('data-desk-poster-kind', kind);
+      const placed = await page.locator('[data-desk-poster]').evaluate((element) => {
+        const { backgroundSize, backgroundPosition } = getComputedStyle(element);
+        return { backgroundSize, backgroundPosition };
+      });
+      const file = posterFileSize(kind);
+      const share = (value: string) => Number.parseFloat(value) / 100;
+      const [sizeX = '', sizeY = ''] = placed.backgroundSize.split(' ');
+      const width = sizeX === 'auto' ? (share(sizeY) * stage.height * file.width) / file.height : share(sizeX) * stage.width;
+      const height = (width * file.height) / file.width;
+      const [atX = Number.NaN, atY = Number.NaN] = placed.backgroundPosition.split(' ').map(share);
+      const fit = posterFit(kind, stage);
+      const slack = stage.width * EARLY_PLACE_SHARE;
+      expect(Math.abs(width - fit.width)).toBeLessThanOrEqual(slack);
+      expect(Math.abs(atX * (stage.width - width) - fit.left)).toBeLessThanOrEqual(slack);
+      expect(Math.abs(atY * (stage.height - height) - fit.top)).toBeLessThanOrEqual(slack);
+    });
+  }
 
   test('lets go of the poster once the scene is drawn, so the lamp loads no other', async ({ page }) => {
     const posters = posterRequests(page);

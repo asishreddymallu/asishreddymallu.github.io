@@ -15,6 +15,7 @@ import {
   DESK_POSTER_COVER,
   PHONE_POSTER,
   PHONE_POSTER_COVER,
+  PHONE_POSTER_ON_DESK,
   PHONE_POSTER_CROP,
   PHONE_POSTER_STAGE,
   POSTER_COVERS,
@@ -153,6 +154,19 @@ describe('the placements before the stage is measured', () => {
     expect(placed.left).toBeCloseTo(fit.left, 6);
     expect(placed.top).toBeCloseTo(fit.top, 6);
   });
+
+  it.each(NARROW.filter((stage) => posterKind(stage) === 'phone'))(
+    'put the phone poster within 1.4% of posterFit on a $width by $height desk stage, and cover it',
+    (stage) => {
+      const placed = placedByCss('phone', PHONE_POSTER_ON_DESK, stage);
+      const height = (placed.width * posterFileSize('phone').height) / posterFileSize('phone').width;
+      expect(worstMiss('phone', stage, placed)).toBeLessThan(stage.width * MAX_MISS_SHARE);
+      expect(placed.left).toBeLessThanOrEqual(0);
+      expect(placed.top).toBeLessThanOrEqual(0);
+      expect(placed.left + placed.width).toBeGreaterThanOrEqual(stage.width);
+      expect(placed.top + height).toBeGreaterThanOrEqual(stage.height);
+    },
+  );
 
   it("fill a phone's 4:3 box with the phone poster's cut", () => {
     const box = { width: 400, height: 300 };

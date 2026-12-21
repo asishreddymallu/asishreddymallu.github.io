@@ -176,3 +176,23 @@ export const PHONE_POSTER_COVER: PosterPlacement = {
   size: `${(100 * posterFileSize('phone').width) / PHONE_POSTER.width}% auto`,
   position: cutAtTop('phone'),
 };
+
+/** An upright tablet's stage: the shape the phone poster's placement on the desk is fitted to. */
+const UPRIGHT_TABLET_STAGE: Stage = { width: 768, height: 948 };
+
+/** posterFit on `stage` as background-size and background-position, which scale with any stage. */
+function placementFor(kind: PosterKind, stage: Stage): PosterPlacement {
+  const fit = posterFit(kind, stage);
+  const file = posterFileSize(kind);
+  const height = (fit.width * file.height) / file.width;
+  const atX = (100 * fit.left) / (stage.width - fit.width);
+  const atY = (100 * fit.top) / (stage.height - height);
+  return { size: `${(100 * fit.width) / stage.width}% auto`, position: `${atX}% ${atY}%` };
+}
+
+/**
+ * Where the phone poster goes on an upright desk stage before the stage is
+ * measured: fitted to an upright tablet, within 1.4% of posterFit on every
+ * stage the phone poster is shown on, and covering it.
+ */
+export const PHONE_POSTER_ON_DESK: PosterPlacement = placementFor('phone', UPRIGHT_TABLET_STAGE);

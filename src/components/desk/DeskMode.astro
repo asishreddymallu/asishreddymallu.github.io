@@ -36,7 +36,14 @@ const posters = Object.fromEntries(
   root.dataset.deskMode = mode;
   if (mode !== 'off') {
     const remPx = parseFloat(getComputedStyle(root).fontSize);
-    const stageAspect = innerWidth / (innerHeight - topbarRem * remPx);
+    // The stage is as wide as the page, which loses a classic scrollbar once
+    // the sections below load: measure one, as there is no body to measure yet.
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;overflow:scroll;width:100px;height:1px';
+    root.append(probe);
+    const scrollbar = probe.offsetWidth - probe.clientWidth;
+    probe.remove();
+    const stageAspect = (innerWidth - scrollbar) / (innerHeight - topbarRem * remPx);
     const kind = mode === 'poster' || stageAspect < switchAspect ? 'phone' : 'desk';
     root.dataset.deskPosterKind = kind;
     const preload = document.createElement('link');

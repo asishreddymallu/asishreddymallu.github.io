@@ -15,6 +15,7 @@ import { DESK_STOPS, type DeskStop } from '../../lib/desk/layout';
 import {
   DESK_POSTER_COVER,
   PHONE_POSTER_COVER,
+  PHONE_POSTER_ON_DESK,
   POSTER_KINDS,
   posterPath,
   type PosterFormat,
@@ -55,8 +56,10 @@ function posterImages(kind: PosterKind, theme: Theme): [string, string][] {
  */
 const posterVars: [string, string][] = [
   ...POSTER_KINDS.flatMap((kind) => THEMES.flatMap((theme) => posterImages(kind, theme))),
-  ['--poster-size', DESK_POSTER_COVER.size],
-  ['--poster-position', DESK_POSTER_COVER.position],
+  ['--desk-cover-size', DESK_POSTER_COVER.size],
+  ['--desk-cover-position', DESK_POSTER_COVER.position],
+  ['--phone-cover-size', PHONE_POSTER_ON_DESK.size],
+  ['--phone-cover-position', PHONE_POSTER_ON_DESK.position],
   ['--phone-poster-size', PHONE_POSTER_COVER.size],
   ['--phone-poster-position', PHONE_POSTER_COVER.position],
 ];
@@ -122,6 +125,8 @@ const posterStyle = posterVars.map(([name, value]) => `${name}: ${value}`).join(
   .desk {
     --poster-set: var(--poster-desk-light);
     --poster-webp: var(--poster-desk-light-webp);
+    --cover-size: var(--desk-cover-size);
+    --cover-position: var(--desk-cover-position);
   }
 
   :global(html[data-theme='dark']) .desk {
@@ -132,6 +137,8 @@ const posterStyle = posterVars.map(([name, value]) => `${name}: ${value}`).join(
   :global(html[data-desk-poster-kind='phone']) .desk {
     --poster-set: var(--poster-phone-light);
     --poster-webp: var(--poster-phone-light-webp);
+    --cover-size: var(--phone-cover-size);
+    --cover-position: var(--phone-cover-position);
   }
 
   :global(html[data-theme='dark'][data-desk-poster-kind='phone']) .desk {
@@ -171,10 +178,14 @@ const posterStyle = posterVars.map(([name, value]) => `${name}: ${value}`).join(
     inset: 0;
   }
 
-  /* Placed so its objects sit where the scene draws them (poster.ts). */
+  /*
+   * Placed so its objects sit where the scene draws them (poster.ts): by
+   * desk-stops.ts once it measures the stage, and until then by the cover for
+   * the poster kind DeskMode.astro chose.
+   */
   :global(html[data-desk-mode='desk']) .poster {
-    background-size: var(--poster-size);
-    background-position: var(--poster-position);
+    background-size: var(--poster-size, var(--cover-size));
+    background-position: var(--poster-position, var(--cover-position));
   }
 
   /* The page's lamp pool moves to the desk lamp: the stage draws its own, at the bulb. */

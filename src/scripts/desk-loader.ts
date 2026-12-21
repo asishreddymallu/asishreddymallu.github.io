@@ -20,7 +20,10 @@ export function startDesk(stage: HTMLElement): void {
     setState(stage, 'loading');
     import('../components/desk/scene/mount')
       .then(({ mountDesk }) => mountDesk(stage, canvas))
-      .then(() => setState(stage, 'ready'))
+      .then(() => {
+        // A context lost while the scene loaded has already failed the stage.
+        if (stage.dataset['deskState'] === 'loading') setState(stage, 'ready');
+      })
       .catch((error: unknown) => {
         // The poster and the Quick view content stay; the console keeps the cause.
         setState(stage, 'failed');

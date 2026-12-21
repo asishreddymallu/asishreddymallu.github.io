@@ -217,9 +217,3 @@ test.describe('reduced motion', () => {
     }
   });
 });
-
-test('the home page shows the Quick view until the desk exists', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Asish Reddy Mallu');
-  await expect(page.getByRole('heading', { level: 2, name: 'Projects' })).toBeVisible();
-});

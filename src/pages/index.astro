@@ -1,8 +1,11 @@
 ---
 /**
- * Until the 3D desk lands (Phase 3) the home page shows the Quick view.
- * A meta-refresh redirect would be worse for users and search engines.
+ * The home page: the desk, with the hero in its top band and every Quick view
+ * section below it, so the page still reads in full without WebGL or JS.
  */
+import DeskMode from '../components/desk/DeskMode.astro';
+import DeskStage from '../components/desk/DeskStage.astro';
+import Hero from '../components/quick/Hero.astro';
 import QuickView from '../components/quick/QuickView.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
@@ -11,5 +14,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   title="Asish Reddy Mallu | Computer Science, IIT Hyderabad"
   description="Asish Reddy Mallu, Computer Science at IIT Hyderabad: a RISC-V simulator, a digital logic suite, hackathon builds, and how to get in touch."
 >
-  <QuickView />
+  <DeskMode slot="head" />
+  <QuickView>
+    <DeskStage slot="hero"><Hero onDesk /></DeskStage>
+  </QuickView>
 </BaseLayout>

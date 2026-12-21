@@ -1,6 +1,6 @@
 /**
  * Local Lighthouse gate (DESIGN.md section 7): performance and accessibility
- * at 95 or more on the home page, the Quick view and every case study, on
+ * scores for the home page, the Quick view and every case study, on
  * Lighthouse's mobile and desktop settings. Run it with `npm run lighthouse`,
  * which builds first. It stays out of CI because shared runners give noisy
  * performance scores.
@@ -16,7 +16,16 @@ import desktopConfig from 'lighthouse/core/config/desktop-config.js';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4330;
 const DEBUGGING_PORT = 9333;
+/** What every page scores at least. */
 const BUDGET = { performance: 95, accessibility: 95 };
+/**
+ * Pages held to their own scores (Phase 3 plan): the 3D desk may cost the
+ * home page some performance on desktop; the Quick view stays at 100.
+ */
+const PAGE_BUDGETS = {
+  '/': { performance: 85, accessibility: 95 },
+  '/quick/': { performance: 100, accessibility: 95 },
+};
 const CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'];
 const FORM_FACTORS = [
   { name: 'mobile', config: undefined },
@@ -42,8 +51,8 @@ async function audit(url, formFactor) {
   return Object.fromEntries(CATEGORIES.map((id) => [id, Math.round((categories[id]?.score ?? 0) * 100)]));
 }
 
-function belowBudget(scores) {
-  return Object.entries(BUDGET)
+function belowBudget(scores, path) {
+  return Object.entries(PAGE_BUDGETS[path] ?? BUDGET)
     .filter(([id, minimum]) => scores[id] < minimum)
     .map(([id, minimum]) => `${id} ${scores[id]} < ${minimum}`);
 }
@@ -58,7 +67,7 @@ try {
   for (const path of await pagePaths()) {
     for (const formFactor of FORM_FACTORS) {
       const scores = await audit(`http://localhost:${PORT}${path}`, formFactor);
-      const misses = belowBudget(scores);
+      const misses = belowBudget(scores, path);
       const row = CATEGORIES.map((id) => `${id} ${scores[id]}`).join('  ');
       console.info(`${misses.length ? 'FAIL' : 'ok  '}  ${formFactor.name.padEnd(7)} ${path.padEnd(34)} ${row}`);
       if (misses.length) failures.push(`${formFactor.name} ${path}: ${misses.join(', ')}`);

@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4321;
 const isCI = Boolean(process.env['CI']);
+/** Timing budgets on a throttled CPU: they run alone, after the rest, so no other test shares the CPU. */
+const SLOW_CPU = /desk-slow-cpu\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -14,8 +16,15 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: SLOW_CPU },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: SLOW_CPU },
+    {
+      name: 'slow-cpu',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: SLOW_CPU,
+      dependencies: ['desktop', 'phone'],
+      workers: 1,
+    },
   ],
   // Test the production build, not the dev server. `--ignore-lock` keeps
   // Astro 7 from detaching the preview server when it detects an AI agent,

@@ -1,10 +1,16 @@
 /**
- * How often the desk draws: only when something changes, and for its idle
- * glow at most IDLE_FPS frames a second, only while it can be seen.
+ * Performance budgets for the desk: the JavaScript it adds to `/`, what a
+ * first visit transfers and how often it draws. How it behaves on a slow CPU
+ * is in desk-slow-cpu.spec.ts, which runs on its own.
  */
+import { gzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { IDLE_FPS } from '../../src/lib/desk/idle';
+import { networkIdle, scriptsOf, threeScripts } from './page-scripts';
 
+/** Gzipped JavaScript the desk may add on top of what the Quick view loads (plan, Phase 3). */
+const DESK_JS_BUDGET_BYTES = 250_000;
+const GZIP_LEVEL = 9;
 const ON_PHONES_THE_POSTER_STAYS = 'Phones get the poster until the mobile shelf (Phase 7)';
 /** The highest pixel ratio the canvas renders at (plan: DPR cap). */
 const MAX_DPR = 1.5;
@@ -12,6 +18,10 @@ const MAX_DPR = 1.5;
 const SHARP_SCREEN_DPR = 2;
 /** How long each count of frames runs. */
 const COUNT_MS = 2000;
+/** Everything a first visit to `/` may transfer (plan, Phase 3). */
+const FIRST_VISIT_BUDGET_BYTES = 1_500_000;
+/** What the host compresses on the way (GitHub Pages gzips text). */
+const COMPRESSED_TYPES = ['text/', 'javascript', 'json', 'svg', 'xml'];
 /** The idle ticker and the screen's refresh need not line up with the ends of a count. */
 const FRAME_SLACK = 2;
 /** Long enough for the first frames, a spring or a last redraw to finish before counting. */
@@ -42,6 +52,22 @@ function countDeskFrames(): void {
   };
 }
 
+/** Bytes a visit to `path` transfers once settled, with text compressed as the host does. */
+async function bytesOfVisit(page: Page, path: string, settled: (page: Page) => Promise<void>): Promise<number> {
+  const sizes: Promise<number>[] = [];
+  page.on('response', (response) => {
+    const type = response.headers()['content-type'] ?? '';
+    const compressed = COMPRESSED_TYPES.some((part) => type.includes(part));
+    const size = (body: Buffer) => (compressed ? gzipSync(body, { level: GZIP_LEVEL }) : body).length;
+    // A redirect has no body to count.
+    sizes.push(response.body().then(size, () => 0));
+  });
+  await page.goto(path);
+  await settled(page);
+  await networkIdle(page);
+  return (await Promise.all(sizes)).reduce((sum, size) => sum + size, 0);
+}
+
 async function framesIn(page: Page, ms: number): Promise<number> {
   const frames = () => page.evaluate(() => (window as CountingWindow).deskFrames ?? 0);
   const before = await frames();
@@ -55,6 +81,39 @@ async function openDesk(page: Page): Promise<void> {
   await deskReady(page);
   await page.waitForTimeout(SETTLE_MS);
 }
+
+test.describe('on a desktop', () => {
+  test.skip(({ isMobile }) => isMobile, ON_PHONES_THE_POSTER_STAYS);
+
+  test(`the desk adds at most ${DESK_JS_BUDGET_BYTES / 1000} KB of gzipped JavaScript`, async ({
+    browser,
+  }) => {
+    const quick = await scriptsOf(await browser.newPage(), '/quick/', networkIdle);
+    const desk = await scriptsOf(await browser.newPage(), '/', deskReady);
+    const added = [...desk].filter(([key]) => !quick.has(key));
+    const sizes = added.map(([key, body]) => ({
+      script: key.startsWith('inline:') ? `inline (${body.length} B)` : key,
+      gzipped: gzipSync(body, { level: GZIP_LEVEL }).length,
+    }));
+    const total = sizes.reduce((sum, { gzipped }) => sum + gzipped, 0);
+    await test.info().attach('desk-javascript.json', {
+      body: JSON.stringify({ total, sizes }, null, 2),
+      contentType: 'application/json',
+    });
+    expect(added.length, 'the desk loads its own JavaScript').toBeGreaterThan(0);
+    expect(total, JSON.stringify(sizes)).toBeLessThanOrEqual(DESK_JS_BUDGET_BYTES);
+  });
+
+  test('the Quick view loads no 3D code', async ({ page }) => {
+    expect(threeScripts(await scriptsOf(page, '/quick/', networkIdle))).toEqual([]);
+  });
+});
+
+test(`a first visit to / transfers at most ${FIRST_VISIT_BUDGET_BYTES / 1_000_000} MB`, async ({ page, isMobile }) => {
+  const bytes = await bytesOfVisit(page, '/', isMobile ? networkIdle : deskReady);
+  test.info().annotations.push({ type: 'first visit', description: `${bytes} B` });
+  expect(bytes).toBeLessThanOrEqual(FIRST_VISIT_BUDGET_BYTES);
+});
 
 test.describe('how often the desk draws', () => {
   test.skip(({ isMobile }) => isMobile, ON_PHONES_THE_POSTER_STAYS);

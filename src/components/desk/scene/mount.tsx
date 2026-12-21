@@ -3,11 +3,13 @@
  * registers every three.js class, and as an Astro island it would also ship
  * react-dom; this root registers only the classes the scene uses (plan D1).
  * It feeds the scene what happens on the page: the stage's size, the theme,
- * reduced motion, which object is hovered or focused and where the pointer is.
- * The scene draws only when one of these changes (plan: frameloop "demand").
+ * reduced motion, which object is hovered or focused, where the pointer is,
+ * and the screen's idle flicker while the desk can be seen. The scene draws
+ * only when one of these changes (plan: frameloop "demand").
  */
 import { addAfterEffect, createRoot, extend, invalidate, type RenderProps, type Size } from '@react-three/fiber';
 import { DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, PointLight, SpotLight } from 'three';
+import { IDLE_FPS, idleRuns, screenFlicker } from '../../../lib/desk/idle';
 import { FOV_DEGREES } from '../../../lib/desk/view';
 import { parseTheme, type Theme } from '../../../lib/theme';
 import { DESK_HOVER_EVENT, readHover, type DeskHover } from '../../../scripts/desk-hover';
@@ -70,6 +72,31 @@ function followPointer(stage: HTMLElement, input: DeskInputStore): void {
   });
 }
 
+/** The screen's idle flicker ticks only while the desk can be seen, and never with reduced motion. */
+function runIdle(stage: HTMLElement, input: DeskInputStore, motion: MediaQueryList): void {
+  let onScreen = false;
+  let ticker = 0;
+  const sync = () => {
+    const pageVisible = document.visibilityState === 'visible';
+    const runs = idleRuns({ reducedMotion: motion.matches, pageVisible, onScreen });
+    if (runs && ticker === 0) {
+      const tick = () => input.update({ flicker: screenFlicker(performance.now() / 1000) });
+      ticker = window.setInterval(tick, 1000 / IDLE_FPS);
+    }
+    if (!runs && ticker !== 0) {
+      window.clearInterval(ticker);
+      ticker = 0;
+      input.update({ flicker: 1 }, onScreen);
+    }
+  };
+  new IntersectionObserver(([entry]) => {
+    onScreen = entry?.isIntersecting ?? false;
+    sync();
+  }).observe(stage);
+  document.addEventListener('visibilitychange', sync);
+  motion.addEventListener('change', sync);
+}
+
 /** Resolves once the first frame is on the canvas. */
 export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): Promise<void> {
   const root = createRoot(canvas);
@@ -98,5 +125,6 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
   });
   motion.addEventListener('change', () => show({ reducedMotion: motion.matches }));
   followPointer(stage, input);
+  runIdle(stage, input, motion);
   await firstFrame;
 }

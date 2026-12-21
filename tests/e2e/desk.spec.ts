@@ -7,6 +7,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { deskCamera, MIN_HIT_PX, SAFE_AREA, stopRect } from '../../src/lib/desk/framing';
 import { DESK_STOPS } from '../../src/lib/desk/layout';
+import { posterFit, posterKind, posterPath } from '../../src/lib/desk/poster';
+import { THEMES } from '../../src/lib/theme';
 import { networkIdle, scriptsOf, threeScripts } from './page-scripts';
 
 const SECTIONS = ['About', 'Projects', 'Skills', 'Achievements', 'Experience', 'Q&A', 'Contact'];
@@ -36,6 +38,26 @@ const deskNav = (page: Page) => page.getByRole('navigation', { name: 'Desk' });
 const stopControl = (page: Page, label: string) =>
   deskNav(page).getByRole(label === 'Lamp' ? 'button' : 'link', { name: label, exact: true });
 const deskMode = (page: Page) => page.locator('html');
+const imagePreload = (page: Page) => page.locator('link[rel="preload"][as="image"]');
+/** Where the posters are served, under the site's root. */
+const POSTERS_AT = '/desk/poster-';
+/** How far the poster may sit from where posterFit puts it, for the browser's rounding. */
+const PLACE_SLACK_PX = 0.5;
+
+/** Every poster the page asks for from now on, by path. */
+function posterRequests(page: Page): string[] {
+  const paths: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith(POSTERS_AT)) paths.push(pathname);
+  });
+  return paths;
+}
+
+/** The pixel lengths in a computed CSS value, in order. */
+function pixelsIn(value: string): number[] {
+  return [...value.matchAll(/-?[\d.]+(?:e-?\d+)?px/g)].map(([length]) => Number.parseFloat(length));
+}
 
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
@@ -106,10 +128,16 @@ async function expectSectionsInOrder(page: Page): Promise<void> {
   expect(headings.map((h) => h.trim())).toEqual(SECTIONS);
 }
 
-/** The plain page: hero and sections, with no desk and no 3D code. */
-async function expectPlainPage(page: Page, scripts: Map<string, Buffer>): Promise<void> {
+/** The plain page: hero and sections, with no desk, no poster (not even loaded) and no 3D code. */
+async function expectPlainPage(
+  page: Page,
+  scripts: Map<string, Buffer>,
+  posters: readonly string[],
+): Promise<void> {
   await expect(page.locator('[data-desk] canvas')).toBeHidden();
   await expect(page.locator('[data-desk-poster]')).toBeHidden();
+  expect(posters).toEqual([]);
+  await expect(imagePreload(page)).toHaveCount(0);
   await expect(deskNav(page)).toBeHidden();
   await expect(page.getByText(POSTER_NOTE)).toBeHidden();
   await expectSectionsInOrder(page);
@@ -141,6 +169,68 @@ test.describe('on a desktop', () => {
     const desk = page.locator('[data-desk]');
     await expect(desk).toHaveAttribute('data-desk-state', 'ready');
     expect(await drawnShare(desk.locator('canvas'))).toBeGreaterThan(0.01);
+  });
+
+  for (const theme of THEMES) {
+    test(`preloads the ${theme} poster for the stage, and loads no other`, async ({ page }) => {
+      const posters = posterRequests(page);
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto('/');
+      await expect(page.locator('[data-desk]')).toHaveAttribute('data-desk-state', 'ready');
+      const poster = `/${posterPath('desk', theme, 'avif')}`;
+      await expect(imagePreload(page)).toHaveAttribute('href', poster);
+      await expect(imagePreload(page)).toHaveAttribute('fetchpriority', 'high');
+      expect(posters).toEqual([poster]);
+    });
+  }
+
+  test('keeps the poster where the scene would draw it when the scene cannot load', async ({ page }) => {
+    await page.route('**/_astro/mount.*.js', (route) => route.abort());
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    const desk = page.locator('[data-desk]');
+    await expect(desk).toHaveAttribute('data-desk-state', 'failed');
+    await expect(page.locator('[data-desk-stops]')).toHaveAttribute('data-placed', '');
+    const stage = await boxOf(desk);
+    const fit = posterFit(posterKind(stage), stage);
+    const poster = page.locator('[data-desk-poster]');
+    await expect(poster).toBeVisible();
+    const placed = await poster.evaluate((element) => {
+      const { backgroundImage, backgroundSize, backgroundPosition } = getComputedStyle(element);
+      return { backgroundImage, backgroundSize, backgroundPosition };
+    });
+    expect(placed.backgroundImage).toContain(posterPath('desk', 'light', 'avif'));
+    const [width = Number.NaN] = pixelsIn(placed.backgroundSize);
+    const [left = Number.NaN, top = Number.NaN] = pixelsIn(placed.backgroundPosition);
+    expect(Math.abs(width - fit.width)).toBeLessThanOrEqual(PLACE_SLACK_PX);
+    expect(Math.abs(left - fit.left)).toBeLessThanOrEqual(PLACE_SLACK_PX);
+    expect(Math.abs(top - fit.top)).toBeLessThanOrEqual(PLACE_SLACK_PX);
+  });
+
+  test('lets go of the poster once the scene is drawn, so the lamp loads no other', async ({ page }) => {
+    const posters = posterRequests(page);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await expect(page.locator('[data-desk]')).toHaveAttribute('data-desk-state', 'ready');
+    const poster = page.locator('[data-desk-poster]');
+    await expect.poll(() => poster.evaluate((element) => getComputedStyle(element).backgroundImage)).toBe('none');
+    await stopControl(page, 'Lamp').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await networkIdle(page);
+    expect(posters).toEqual([`/${posterPath('desk', 'light', 'avif')}`]);
+  });
+
+  test('shows an upright tablet the phone poster under the desk', async ({ page }) => {
+    const posters = posterRequests(page);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await expect(page.locator('[data-desk-stops]')).toHaveAttribute('data-placed', '');
+    await expect(deskMode(page)).toHaveAttribute('data-desk-poster-kind', 'phone');
+    const poster = `/${posterPath('phone', 'light', 'avif')}`;
+    await expect(imagePreload(page)).toHaveAttribute('href', poster);
+    await expect(page.locator('[data-desk]')).toHaveAttribute('data-desk-state', 'ready');
+    expect(posters).toEqual([poster]);
   });
 
   test('fills the screen below the top bar', async ({ page }) => {
@@ -271,9 +361,10 @@ test.describe('on a desktop', () => {
 test.describe('without the live desk', () => {
   test('a visitor saving data gets the plain page and no 3D code', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+    const posters = posterRequests(page);
     const scripts = await scriptsOf(page, '/', networkIdle);
     await expect(deskMode(page)).toHaveAttribute('data-desk-mode', 'off');
-    await expectPlainPage(page, scripts);
+    await expectPlainPage(page, scripts, posters);
   });
 
   test('a visitor asking for reduced data gets the plain page', async ({ page }) => {
@@ -282,17 +373,19 @@ test.describe('without the live desk', () => {
       window.matchMedia = (query: string) =>
         query.includes('prefers-reduced-data') ? ({ matches: true, media: query } as MediaQueryList) : real(query);
     });
+    const posters = posterRequests(page);
     const scripts = await scriptsOf(page, '/', networkIdle);
     await expect(deskMode(page)).toHaveAttribute('data-desk-mode', 'off');
-    await expectPlainPage(page, scripts);
+    await expectPlainPage(page, scripts, posters);
   });
 
   test('a desktop without WebGL2 gets the plain page', async ({ page, isMobile }) => {
     test.skip(isMobile, ON_PHONES_THE_POSTER_STAYS);
     await page.addInitScript(() => delete (window as { WebGL2RenderingContext?: unknown }).WebGL2RenderingContext);
+    const posters = posterRequests(page);
     const scripts = await scriptsOf(page, '/', networkIdle);
     await expect(deskMode(page)).toHaveAttribute('data-desk-mode', 'off');
-    await expectPlainPage(page, scripts);
+    await expectPlainPage(page, scripts, posters);
   });
 });
 
@@ -300,9 +393,11 @@ test.describe('with JavaScript off', () => {
   test.use({ javaScriptEnabled: false });
 
   test('shows the plain page', async ({ page }) => {
+    const posters = posterRequests(page);
     await page.goto('/');
+    await networkIdle(page);
     expect(await deskMode(page).getAttribute('data-desk-mode')).toBeNull();
-    await expectPlainPage(page, new Map());
+    await expectPlainPage(page, new Map(), posters);
   });
 });
 
@@ -310,9 +405,13 @@ test.describe('on a phone', () => {
   test.skip(({ isMobile }) => !isMobile, PHONES_ONLY);
 
   test('shows the poster and a note, with every section below and no 3D code', async ({ page }) => {
+    const posters = posterRequests(page);
     const scripts = await scriptsOf(page, '/', networkIdle);
     await expect(deskMode(page)).toHaveAttribute('data-desk-mode', 'poster');
     await expect(page.locator('[data-desk-poster]')).toBeVisible();
+    const poster = `/${posterPath('phone', 'light', 'avif')}`;
+    await expect(imagePreload(page)).toHaveAttribute('href', poster);
+    expect(posters).toEqual([poster]);
     await expect(page.getByText(POSTER_NOTE)).toBeVisible();
     await expect(page.getByText(POSTER_NOTE).getByRole('link', { name: 'Quick view' })).toHaveAttribute(
       'href',

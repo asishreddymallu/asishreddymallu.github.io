@@ -1,10 +1,12 @@
 /**
  * Puts each desk link over its objects, with the framing the scene's camera
  * uses, and again whenever the stage changes size. The links are the desk's
- * only input surface: the canvas under them never takes the pointer.
+ * only input surface: the canvas under them never takes the pointer. The
+ * poster under the scene moves with it, so its objects sit under the links too.
  */
-import { deskCamera, project, rectArea, stopRect, type Rect } from '../lib/desk/framing';
+import { deskCamera, project, rectArea, stopRect, type CameraPose, type Rect, type Stage } from '../lib/desk/framing';
 import { DESK_STOPS, LAMP_LIGHT, type DeskStop } from '../lib/desk/layout';
+import { posterFit, posterKind } from '../lib/desk/poster';
 
 function stopFor(link: HTMLElement): DeskStop {
   const stop = DESK_STOPS[Number(link.dataset['stop'])];
@@ -20,11 +22,21 @@ function setRect(link: HTMLElement, { left, top, right, bottom }: Rect, layer: n
   link.style.setProperty('--layer', String(layer));
 }
 
+/** Shows the poster for the stage's shape (the head script's guess until now), where the scene will draw. */
+function placePoster(stage: HTMLElement, size: Stage, camera: CameraPose): void {
+  const kind = posterKind(size);
+  document.documentElement.dataset['deskPosterKind'] = kind;
+  const { width, left, top } = posterFit(kind, size, camera);
+  stage.style.setProperty('--poster-size', `${width}px auto`);
+  stage.style.setProperty('--poster-position', `${left}px ${top}px`);
+}
+
 function place(stage: HTMLElement, nav: HTMLElement, links: readonly HTMLElement[]): void {
   const { width, height } = stage.getBoundingClientRect();
   if (width === 0 || height === 0) return;
   const size = { width, height };
   const camera = deskCamera(size);
+  placePoster(stage, size, camera);
   const placed = links.map((link) => ({ link, rect: stopRect(stopFor(link), camera, size) }));
   // The lamp's pool of light at night is centred on its bulb.
   const bulb = project(LAMP_LIGHT.bulb, camera, size);

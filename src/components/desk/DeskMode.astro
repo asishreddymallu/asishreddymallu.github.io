@@ -5,15 +5,46 @@
  * deskMode() in src/lib/desk/capabilities.ts; desk.spec.ts covers each case.
  * Only checks that WebGL2 exists: making a context here would hold up the
  * first paint, and the desk falls back to its poster if one cannot be made.
+ *
+ * It also picks the poster: the phone one on phones, and under the desk the
+ * one for the stage's shape, as posterKind() in src/lib/desk/poster.ts does
+ * once desk-stops.ts can measure the stage. The stage is the window below
+ * the top bar. Only that poster, in the active theme, is preloaded.
  */
 import { DESK_MIN_WIDTH } from '../../lib/desk/capabilities';
+import { POSTER_KINDS, POSTER_SWITCH_ASPECT, TOPBAR_REM, posterPath } from '../../lib/desk/poster';
+import { THEMES } from '../../lib/theme';
+import { withBase } from '../../lib/url';
+
+const posters = Object.fromEntries(
+  POSTER_KINDS.map((kind) => [
+    kind,
+    Object.fromEntries(THEMES.map((theme) => [theme, withBase(posterPath(kind, theme, 'avif'))])),
+  ]),
+);
 ---
 
-<script is:inline define:vars={{ minWidth: DESK_MIN_WIDTH }}>
+<script
+  is:inline
+  define:vars={{ minWidth: DESK_MIN_WIDTH, switchAspect: POSTER_SWITCH_ASPECT, topbarRem: TOPBAR_REM, posters }}
+>
   const root = document.documentElement;
   const saveData = navigator.connection?.saveData === true;
   const reducedData = matchMedia('(prefers-reduced-data: reduce)').matches;
   const webgl2 = 'WebGL2RenderingContext' in window;
   const mode = saveData || reducedData ? 'off' : innerWidth < minWidth ? 'poster' : webgl2 ? 'desk' : 'off';
   root.dataset.deskMode = mode;
+  if (mode !== 'off') {
+    const remPx = parseFloat(getComputedStyle(root).fontSize);
+    const stageAspect = innerWidth / (innerHeight - topbarRem * remPx);
+    const kind = mode === 'poster' || stageAspect < switchAspect ? 'phone' : 'desk';
+    root.dataset.deskPosterKind = kind;
+    const preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.as = 'image';
+    preload.type = 'image/avif';
+    preload.href = posters[kind][root.dataset.theme === 'dark' ? 'dark' : 'light'];
+    preload.setAttribute('fetchpriority', 'high');
+    document.head.append(preload);
+  }
 </script>

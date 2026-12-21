@@ -12,6 +12,15 @@
  */
 import { profile } from '../../data/profile';
 import { DESK_STOPS, type DeskStop } from '../../lib/desk/layout';
+import {
+  DESK_POSTER_COVER,
+  PHONE_POSTER_COVER,
+  POSTER_KINDS,
+  posterPath,
+  type PosterFormat,
+  type PosterKind,
+} from '../../lib/desk/poster';
+import { THEMES, type Theme } from '../../lib/theme';
 import { withBase } from '../../lib/url';
 
 /** Where a stop's link goes; the lamp goes nowhere, it is a button. */
@@ -29,9 +38,32 @@ function hrefOf({ action }: DeskStop): string | null {
 const POSTER_ALT =
   "Asish's study desk: a laptop with sticky notes, a notebook, a trophy shelf, a wall calendar, " +
   'a cricket bat and ball, a printed résumé, a phone and a desk lamp.';
+
+/** A poster's files as CSS images: both, for browsers that pick AVIF, and the WebP alone for the rest. */
+function posterImages(kind: PosterKind, theme: Theme): [string, string][] {
+  const url = (format: PosterFormat) => `url("${withBase(posterPath(kind, theme, format))}")`;
+  return [
+    [`--poster-${kind}-${theme}`, `image-set(${url('avif')} type("image/avif"), ${url('webp')} type("image/webp"))`],
+    [`--poster-${kind}-${theme}-webp`, url('webp')],
+  ];
+}
+
+/**
+ * Every poster, and where each goes until desk-stops.ts measures the stage.
+ * The stylesheet below picks one by theme and by the poster kind on <html>,
+ * so a browser loads only the poster it shows.
+ */
+const posterVars: [string, string][] = [
+  ...POSTER_KINDS.flatMap((kind) => THEMES.flatMap((theme) => posterImages(kind, theme))),
+  ['--poster-size', DESK_POSTER_COVER.size],
+  ['--poster-position', DESK_POSTER_COVER.position],
+  ['--phone-poster-size', PHONE_POSTER_COVER.size],
+  ['--phone-poster-position', PHONE_POSTER_COVER.position],
+];
+const posterStyle = posterVars.map(([name, value]) => `${name}: ${value}`).join('; ');
 ---
 
-<div class="desk" data-desk data-desk-state="poster">
+<div class="desk" data-desk data-desk-state="poster" style={posterStyle}>
   <div class="band"><slot /></div>
   <div class="poster" data-desk-poster role="img" aria-label={POSTER_ALT}></div>
   <canvas class="canvas" aria-hidden="true"></canvas>
@@ -82,6 +114,43 @@ const POSTER_ALT =
     display: none;
   }
 
+  /*
+   * The poster for the theme and the poster kind on <html>: always the phone
+   * poster on phones, and on the desk the one for the stage's shape
+   * (DeskMode.astro, desk-stops.ts). AVIF where the browser takes it, else WebP.
+   */
+  .desk {
+    --poster-set: var(--poster-desk-light);
+    --poster-webp: var(--poster-desk-light-webp);
+  }
+
+  :global(html[data-theme='dark']) .desk {
+    --poster-set: var(--poster-desk-dark);
+    --poster-webp: var(--poster-desk-dark-webp);
+  }
+
+  :global(html[data-desk-poster-kind='phone']) .desk {
+    --poster-set: var(--poster-phone-light);
+    --poster-webp: var(--poster-phone-light-webp);
+  }
+
+  :global(html[data-theme='dark'][data-desk-poster-kind='phone']) .desk {
+    --poster-set: var(--poster-phone-dark);
+    --poster-webp: var(--poster-phone-dark-webp);
+  }
+
+  .poster {
+    --poster-image: var(--poster-webp);
+    background-image: var(--poster-image);
+    background-repeat: no-repeat;
+  }
+
+  @supports (background-image: image-set(url('poster.avif') type('image/avif'))) {
+    .poster {
+      --poster-image: var(--poster-set);
+    }
+  }
+
   /* The live desk fills the screen below the top bar; the hero keeps the band at its top. */
   :global(html[data-desk-mode='desk']) .desk {
     position: relative;
@@ -100,6 +169,12 @@ const POSTER_ALT =
     display: block;
     position: absolute;
     inset: 0;
+  }
+
+  /* Placed so its objects sit where the scene draws them (poster.ts). */
+  :global(html[data-desk-mode='desk']) .poster {
+    background-size: var(--poster-size);
+    background-position: var(--poster-position);
   }
 
   /* The page's lamp pool moves to the desk lamp: the stage draws its own, at the bulb. */
@@ -138,10 +213,25 @@ const POSTER_ALT =
     opacity: 0;
   }
 
-  /* The scene fades in over its poster once its first frame is drawn. */
+  /*
+   * The scene fades in over its poster once its first frame is drawn. The
+   * poster keeps its image only while that lasts, so a theme switch later on
+   * does not load the other theme's poster.
+   */
   [data-desk-state='ready'] .canvas {
     opacity: 1;
     transition: opacity var(--dur-base) var(--ease-out);
+  }
+
+  [data-desk-state='ready'] .poster {
+    background-image: none;
+    animation: desk-poster-hold 0s var(--dur-base) backwards;
+  }
+
+  @keyframes desk-poster-hold {
+    from {
+      background-image: var(--poster-image);
+    }
   }
 
   /* Only the links take the pointer; between them it falls through to the hero. */
@@ -244,6 +334,8 @@ const POSTER_ALT =
     margin-inline: auto;
     border-radius: var(--radius-panel);
     background-color: var(--surface);
+    background-size: var(--phone-poster-size);
+    background-position: var(--phone-poster-position);
   }
 
   :global(html[data-desk-mode='poster']) .note {

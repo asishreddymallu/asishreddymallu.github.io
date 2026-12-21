@@ -1,7 +1,12 @@
 /**
- * The desk's posters: which one a stage shows, and where it sits so it lines
- * up with the live scene it stands in for.
+ * The desk's posters: which one a stage shows, where it sits so it lines up
+ * with the live scene it stands in for, and the committed images, drawn from
+ * the scene as it is now (scripts/generate-desk-posters.mjs).
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { deskCamera, projector, type Stage } from '../../../src/lib/desk/framing';
 import { DESK_OBJECTS } from '../../../src/lib/desk/layout';
@@ -17,6 +22,7 @@ import {
   POSTER_KINDS,
   POSTER_PAD,
   POSTER_RENDERS,
+  TOPBAR_REM,
   posterFileSize,
   posterFit,
   posterKind,
@@ -25,8 +31,10 @@ import {
   type PosterKind,
   type PosterPlacement,
 } from '../../../src/lib/desk/poster';
+import { POSTER_INPUTS, posterFingerprint } from '../../../src/lib/desk/poster-fingerprint';
 import { THEMES } from '../../../src/lib/theme';
 
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 /** Stages from 16:10 up share the desktop poster's camera (framing.test.ts). */
 const WIDE: readonly Stage[] = [
   { width: 1440, height: 824 },
@@ -154,6 +162,11 @@ describe('the placements before the stage is measured', () => {
     expect(placed.left).toBeCloseTo(-POSTER_PAD.phone.side * scale, 6);
     expect(placed.top).toBeCloseTo(-POSTER_PAD.phone.top * scale, 6);
   });
+
+  it('take the top bar off the window as the page does', () => {
+    const tokens = readFileSync(join(ROOT, 'src/styles/tokens.css'), 'utf8');
+    expect(tokens).toContain(`--topbar-height: ${TOPBAR_REM}rem;`);
+  });
 });
 
 describe('the phone poster', () => {
@@ -183,5 +196,31 @@ describe('posterPath', () => {
     );
     expect(new Set(paths).size).toBe(POSTER_KINDS.length * THEMES.length * POSTER_FORMATS.length);
     expect(posterPath('desk', 'dark', 'avif')).toBe('desk/poster-desk-dark.avif');
+  });
+});
+
+describe('the committed posters', () => {
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'scripts/desk-poster-manifest.json'), 'utf8')) as {
+    fingerprint: string;
+  };
+
+  it('were drawn from the scene as it is now', () => {
+    expect(manifest.fingerprint, 'Stale desk posters: run npm run posters').toBe(posterFingerprint(ROOT));
+  });
+
+  it('are fingerprinted from files and folders that exist', () => {
+    expect(POSTER_INPUTS.length).toBeGreaterThan(0);
+    for (const input of POSTER_INPUTS) expect(existsSync(join(ROOT, input)), input).toBe(true);
+  });
+
+  it.each(
+    POSTER_KINDS.flatMap((kind) =>
+      THEMES.flatMap((theme) => POSTER_FORMATS.map((format) => [posterPath(kind, theme, format), kind] as const)),
+    ),
+  )('public/%s has its size and format', async (path, kind) => {
+    const { width, height, format } = await sharp(join(ROOT, 'public', path)).metadata();
+    const size = posterFileSize(kind);
+    expect([width, height]).toEqual([size.width, size.height]);
+    expect(path.endsWith(format === 'heif' ? 'avif' : (format ?? ''))).toBe(true);
   });
 });

@@ -1,0 +1,19 @@
+---
+/**
+ * Decides before first paint whether `/` shows the live desk, its poster or
+ * neither, so a visitor who will not see the desk loads none of it. Mirrors
+ * deskMode() in src/lib/desk/capabilities.ts; desk.spec.ts covers each case.
+ * Only checks that WebGL2 exists: making a context here would hold up the
+ * first paint, and the desk falls back to its poster if one cannot be made.
+ */
+import { DESK_MIN_WIDTH } from '../../lib/desk/capabilities';
+---
+
+<script is:inline define:vars={{ minWidth: DESK_MIN_WIDTH }}>
+  const root = document.documentElement;
+  const saveData = navigator.connection?.saveData === true;
+  const reducedData = matchMedia('(prefers-reduced-data: reduce)').matches;
+  const webgl2 = 'WebGL2RenderingContext' in window;
+  const mode = saveData || reducedData ? 'off' : innerWidth < minWidth ? 'poster' : webgl2 ? 'desk' : 'off';
+  root.dataset.deskMode = mode;
+</script>

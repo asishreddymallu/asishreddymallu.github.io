@@ -18,7 +18,8 @@ import TopBar from './TopBar.astro';
 
 <TopBar />
 <main id="main" tabindex="-1">
-  <Hero />
+  <!-- `/` puts the hero inside the desk stage; the Quick view uses it as is. -->
+  <slot name="hero"><Hero /></slot>
   <About index={1} />
   <Projects index={2} />
   <Skills index={3} />

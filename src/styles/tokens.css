@@ -61,6 +61,8 @@
   /* Layout */
   --gutter: clamp(1rem, 4vw, 3rem);
   --container: 72rem;
+  /* One row of 44 px controls; the desk stage on `/` fills the screen below it. */
+  --topbar-height: 4.75rem;
 
   /* 8 px spacing scale */
   --space-1: 0.25rem;

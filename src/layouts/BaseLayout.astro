@@ -80,6 +80,8 @@ const ogImage = absoluteUrl(og.path, site, base);
             ? 'dark'
             : 'light';
     </script>
+    <!-- What a page adds to the head, such as the desk's mode script on `/`. -->
+    <slot name="head" />
     <!--
       Title morph between a Quick view row and its case study: before each
       page capture, only titles on screen take part, so a title never slides

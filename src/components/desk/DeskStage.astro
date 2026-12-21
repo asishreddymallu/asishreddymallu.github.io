@@ -2,13 +2,29 @@
 /**
  * The desk stage on `/`. The hero comes in through the slot and sits in the
  * band at the top. Below it the 3D desk draws into the canvas, over its
- * poster, once the stage is on screen (src/scripts/desk-loader.ts).
+ * poster, once the stage is on screen (src/scripts/desk-loader.ts), and a
+ * link over each object leads to its part of the site (src/scripts/desk-stops.ts),
+ * with its label on hover or focus (src/scripts/desk-hover.ts).
  * What shows depends on the mode DeskMode.astro puts on <html>:
  * - desk: all of it, filling the screen below the top bar;
  * - poster (phones): the hero, then the poster and a note;
  * - off, or no mode at all (JavaScript off): the hero alone, as on the Quick view.
  */
+import { profile } from '../../data/profile';
+import { DESK_STOPS, type DeskStop } from '../../lib/desk/layout';
 import { withBase } from '../../lib/url';
+
+/** Where a stop's link goes; the lamp goes nowhere, it is a button. */
+function hrefOf({ action }: DeskStop): string | null {
+  switch (action.kind) {
+    case 'section':
+      return `#${action.section}`;
+    case 'resume':
+      return withBase(profile.resume.href);
+    case 'theme':
+      return null;
+  }
+}
 
 const POSTER_ALT =
   "Asish's study desk: a laptop with sticky notes, a notebook, a trophy shelf, a wall calendar, " +
@@ -21,14 +37,35 @@ const POSTER_ALT =
   <canvas class="canvas" aria-hidden="true"></canvas>
   <div class="pool" aria-hidden="true"></div>
   <div class="grain" aria-hidden="true"></div>
+  <nav class="stops" aria-label="Desk" data-desk-stops>
+    {
+      DESK_STOPS.map((stop, index) => {
+        const href = hrefOf(stop);
+        return href === null ? (
+          <button type="button" class="stop" data-stop={index} data-theme-toggle aria-pressed="false">
+            <span class="visually-hidden">{stop.label}</span>
+          </button>
+        ) : (
+          <a class="stop" href={href} data-stop={index}>
+            <span class="visually-hidden">{stop.label}</span>
+          </a>
+        );
+      })
+    }
+  </nav>
+  <p class="tip" data-desk-tip aria-hidden="true"></p>
   <p class="note container">Explore on desktop or use <a href={withBase('/quick/')}>Quick view</a></p>
 </div>
 
 <script>
+  import { watchDeskHover } from '../../scripts/desk-hover';
   import { startDesk } from '../../scripts/desk-loader';
+  import { placeDeskStops } from '../../scripts/desk-stops';
 
   const stage = document.querySelector<HTMLElement>('[data-desk]');
   if (stage && document.documentElement.dataset['deskMode'] === 'desk') {
+    placeDeskStops(stage);
+    watchDeskHover(stage);
     startDesk(stage);
   }
 </script>
@@ -39,6 +76,8 @@ const POSTER_ALT =
   .canvas,
   .pool,
   .grain,
+  .stops,
+  .tip,
   .note {
     display: none;
   }
@@ -56,7 +95,8 @@ const POSTER_ALT =
 
   :global(html[data-desk-mode='desk']) .poster,
   :global(html[data-desk-mode='desk']) .canvas,
-  :global(html[data-desk-mode='desk']) .grain {
+  :global(html[data-desk-mode='desk']) .grain,
+  :global(html[data-desk-mode='desk']) .stops {
     display: block;
     position: absolute;
     inset: 0;
@@ -102,6 +142,98 @@ const POSTER_ALT =
   [data-desk-state='ready'] .canvas {
     opacity: 1;
     transition: opacity var(--dur-base) var(--ease-out);
+  }
+
+  /* Only the links take the pointer; between them it falls through to the hero. */
+  .stops {
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .stops:not([data-placed]) {
+    visibility: hidden;
+  }
+
+  .stop {
+    position: absolute;
+    top: var(--top);
+    left: var(--left);
+    z-index: var(--layer);
+    width: var(--width);
+    height: var(--height);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    pointer-events: auto;
+  }
+
+  /* An object's label: grows from the object, leaves a little faster than it came. */
+  :global(html[data-desk-mode='desk']) .tip {
+    display: block;
+  }
+
+  .tip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 4;
+    margin: 0;
+    padding: var(--space-1) var(--space-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    letter-spacing: 0.02em;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-panel);
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.95;
+    transform-origin: var(--origin-x, 50%) 100%;
+    transition:
+      opacity calc(var(--dur-fast) * 0.8) var(--ease-out),
+      scale calc(var(--dur-fast) * 0.8) var(--ease-out),
+      visibility 0s linear calc(var(--dur-fast) * 0.8);
+  }
+
+  .tip[data-side='below'] {
+    transform-origin: var(--origin-x, 50%) 0%;
+  }
+
+  .tip[data-open] {
+    visibility: visible;
+    opacity: 1;
+    scale: 1;
+    pointer-events: auto;
+    transition:
+      opacity var(--dur-fast) var(--ease-out),
+      scale var(--dur-fast) var(--ease-out),
+      visibility 0s;
+  }
+
+  /* Bridges the gap to the object, so the pointer can move onto the label (WCAG 1.4.13). */
+  .tip[data-open]::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: var(--space-2);
+  }
+
+  .tip[data-open][data-side='below']::after {
+    top: auto;
+    bottom: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tip {
+      scale: 1;
+    }
   }
 
   /* Phones: the poster under the hero, a note, then the Quick view sections. */

@@ -1,6 +1,6 @@
 /**
- * Plain theme toggle for the Quick view. The lamp's ink wipe comes with the
- * desk (Phase 6); until then transitions are switched off while switching.
+ * Plain theme toggle for the top bar and the desk lamp. The lamp's ink wipe
+ * comes in Phase 6; until then transitions are switched off while switching.
  */
 import { nextTheme, parseTheme, THEME_STORAGE_KEY, type Theme } from '../lib/theme';
 
@@ -10,9 +10,19 @@ function currentTheme(): Theme {
   return parseTheme(root.dataset['theme']) ?? 'light';
 }
 
+const toggles = [...document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]')];
+
+/** The desk lamp is a pressed toggle: on (pressed) at night, off by day. */
+function showLampState(theme: Theme): void {
+  for (const toggle of toggles) {
+    if (toggle.hasAttribute('aria-pressed')) toggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  }
+}
+
 function applyTheme(theme: Theme): void {
   root.classList.add('theme-switching');
   root.dataset['theme'] = theme;
+  showLampState(theme);
   // Flush styles so the no-transition rule covers this change, then lift it.
   getComputedStyle(root).color;
   requestAnimationFrame(() => root.classList.remove('theme-switching'));
@@ -34,7 +44,9 @@ function save(theme: Theme): void {
   }
 }
 
-for (const button of document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]')) {
+showLampState(currentTheme());
+
+for (const button of toggles) {
   button.addEventListener('click', () => {
     const theme = nextTheme(currentTheme());
     applyTheme(theme);

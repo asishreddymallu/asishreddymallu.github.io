@@ -1,8 +1,13 @@
 /**
- * Which desk object is pointed at or focused, as the 3D scene hears of it:
- * through DESK_HOVER_EVENT on the stage, and on the stage itself for a scene
- * that mounts while one already is.
+ * What the desk does when a link over an object is pointed at or focused. It
+ * shows the object's label, the first one after a short wait and the rest at
+ * once (CLAUDE.md), or at once for keyboard focus; and it tells the 3D scene,
+ * which lifts the object and lights it, through DESK_HOVER_EVENT on the stage.
+ * The label can be dismissed with Escape and stays open while the pointer is
+ * on it (WCAG 1.4.13).
  */
+import { placeTooltip } from '../lib/desk/tooltip-place';
+import { closeTooltip, COLD, openTooltip, tooltipDelay, type TooltipState } from '../lib/desk/tooltip-timing';
 
 export const DESK_HOVER_EVENT = 'desk:hover';
 
@@ -20,4 +25,98 @@ export function readHover(stage: HTMLElement): DeskHover | null {
   const [stop, by] = (stage.dataset[HOVER_KEY] ?? '').split(' ');
   if (stop === undefined || stop === '' || (by !== 'pointer' && by !== 'focus')) return null;
   return { stop: Number(stop), by };
+}
+
+function stopIndex(link: HTMLElement): number {
+  return Number(link.dataset['stop']);
+}
+
+export function watchDeskHover(stage: HTMLElement): void {
+  const tip = stage.querySelector<HTMLElement>('[data-desk-tip]');
+  const links = [...stage.querySelectorAll<HTMLElement>('[data-stop]')];
+  if (!tip) return;
+  let pointed: HTMLElement | null = null;
+  let focused: HTMLElement | null = null;
+  let timing: TooltipState = COLD;
+  let wait = 0;
+
+  const announce = () => {
+    const link = pointed ?? focused;
+    const hover: DeskHover | null = link ? { stop: stopIndex(link), by: link === pointed ? 'pointer' : 'focus' } : null;
+    if (hover) stage.dataset[HOVER_KEY] = `${hover.stop} ${hover.by}`;
+    else delete stage.dataset[HOVER_KEY];
+    stage.dispatchEvent(new CustomEvent<DeskHover | null>(DESK_HOVER_EVENT, { detail: hover }));
+  };
+
+  const show = (link: HTMLElement) => {
+    tip.textContent = (link.textContent ?? '').trim();
+    const box = stage.getBoundingClientRect();
+    const target = link.getBoundingClientRect();
+    const place = placeTooltip(
+      {
+        left: target.left - box.left,
+        top: target.top - box.top,
+        right: target.right - box.left,
+        bottom: target.bottom - box.top,
+      },
+      { width: tip.offsetWidth, height: tip.offsetHeight },
+      box,
+    );
+    tip.style.left = `${place.left}px`;
+    tip.style.top = `${place.top}px`;
+    tip.style.setProperty('--origin-x', `${place.originX}px`);
+    tip.dataset['side'] = place.side;
+    tip.dataset['open'] = '';
+    timing = openTooltip();
+  };
+
+  const hide = () => {
+    window.clearTimeout(wait);
+    if (!('open' in tip.dataset)) return;
+    delete tip.dataset['open'];
+    timing = closeTooltip(performance.now());
+  };
+
+  const refresh = () => {
+    announce();
+    window.clearTimeout(wait);
+    const link = pointed ?? focused;
+    if (!link) {
+      hide();
+      return;
+    }
+    const delay = link === focused && link !== pointed ? 0 : tooltipDelay(timing, performance.now());
+    if (delay === 0) show(link);
+    else wait = window.setTimeout(() => show(link), delay);
+  };
+
+  for (const link of links) {
+    link.addEventListener('pointerenter', () => {
+      pointed = link;
+      refresh();
+    });
+    link.addEventListener('pointerleave', (event) => {
+      // Moving onto the label keeps it open.
+      if (event.relatedTarget === tip) return;
+      pointed = null;
+      refresh();
+    });
+    link.addEventListener('focus', () => {
+      // A click focuses a link too; only keyboard focus shows its label.
+      focused = link.matches(':focus-visible') ? link : null;
+      refresh();
+    });
+    link.addEventListener('blur', () => {
+      focused = null;
+      refresh();
+    });
+  }
+  tip.addEventListener('pointerleave', (event) => {
+    if (pointed && event.relatedTarget === pointed) return;
+    pointed = null;
+    refresh();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hide();
+  });
 }

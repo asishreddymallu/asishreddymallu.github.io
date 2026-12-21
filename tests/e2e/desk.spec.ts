@@ -1,14 +1,17 @@
 /**
- * The desk on `/`: the 3D scene, the page around it and the fallbacks.
- * Phones get the poster until the mobile shelf (Phase 7).
+ * The desk on `/`: the 3D scene, the page around it, the link layer over it
+ * and the fallbacks. Phones get the poster until the mobile shelf (Phase 7).
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
-import { SAFE_AREA } from '../../src/lib/desk/framing';
+import { deskCamera, MIN_HIT_PX, SAFE_AREA, stopRect } from '../../src/lib/desk/framing';
+import { DESK_STOPS } from '../../src/lib/desk/layout';
 import { networkIdle, scriptsOf, threeScripts } from './page-scripts';
 
 const SECTIONS = ['About', 'Projects', 'Skills', 'Achievements', 'Experience', 'Q&A', 'Contact'];
+/** The tour, which is also the Tab order (plan, D3). */
+const TOUR = ['Projects', 'Skills', 'Achievements', 'Experience', 'About', 'Résumé', 'Contact', 'Lamp'];
 /** Tablet and desktop screens the hero band and the link layer must hold on. */
 const SCREENS = [
   { width: 768, height: 1024 },
@@ -22,9 +25,16 @@ const POSTER_NOTE = 'Explore on desktop or use Quick view';
 const DRAWN_CHANNEL_GAP = 40;
 /** Layout rounds to fractions of a pixel. */
 const LAYOUT_SLACK_PX = 1;
+/** The night desk is lit by the lamp alone: well under half as light as by day. */
+const NIGHT_SHARE = 0.5;
+/** Hides the link layer and the label, so a screenshot shows the scene alone. */
+const SCENE_ONLY = '[data-desk-stops], [data-desk-tip] { opacity: 0 !important; }';
 const ON_PHONES_THE_POSTER_STAYS = 'Phones get the poster until the mobile shelf (Phase 7)';
 const PHONES_ONLY = 'Tablets and desktops get the live desk';
 
+const deskNav = (page: Page) => page.getByRole('navigation', { name: 'Desk' });
+const stopControl = (page: Page, label: string) =>
+  deskNav(page).getByRole(label === 'Lamp' ? 'button' : 'link', { name: label, exact: true });
 const deskMode = (page: Page) => page.locator('html');
 
 async function boxOf(locator: Locator) {
@@ -55,6 +65,14 @@ async function drawnShare(canvas: Locator): Promise<number> {
     if (gap > DRAWN_CHANNEL_GAP) drawn += 1;
   }
   return drawn / (width * height);
+}
+
+/** The canvas's mean lightness, from 0 (black) to 1 (white). */
+async function meanLightness(canvas: Locator): Promise<number> {
+  const { data, width, height } = PNG.sync.read(await canvas.screenshot({ style: SCENE_ONLY }));
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) sum += (data[i] ?? 0) + (data[i + 1] ?? 0) + (data[i + 2] ?? 0);
+  return sum / (width * height * 3 * 255);
 }
 
 /** As in quick.spec.ts: axe at rest, with the hero's motion stopped. */
@@ -92,6 +110,7 @@ async function expectSectionsInOrder(page: Page): Promise<void> {
 async function expectPlainPage(page: Page, scripts: Map<string, Buffer>): Promise<void> {
   await expect(page.locator('[data-desk] canvas')).toBeHidden();
   await expect(page.locator('[data-desk-poster]')).toBeHidden();
+  await expect(deskNav(page)).toBeHidden();
   await expect(page.getByText(POSTER_NOTE)).toBeHidden();
   await expectSectionsInOrder(page);
   expect(threeScripts(scripts)).toEqual([]);
@@ -147,6 +166,88 @@ test.describe('on a desktop', () => {
       const band = stage.y + stage.height * SAFE_AREA.top;
       expect(hero.y + hero.height, `at ${screen.width} by ${screen.height}`).toBeLessThanOrEqual(band);
     }
+  });
+
+  test('lists the objects in tour order: links, then the lamp button', async ({ page }) => {
+    await page.goto('/');
+    for (const label of TOUR) await expect(stopControl(page, label)).toBeAttached();
+    const names = await deskNav(page)
+      .locator('a, button')
+      .evaluateAll((items) => items.map((item) => item.textContent?.trim()));
+    expect(names).toEqual(TOUR);
+  });
+
+  test('tabs through the objects in tour order', async ({ page }) => {
+    await page.goto('/');
+    await stopControl(page, 'Projects').focus();
+    for (const label of TOUR.slice(1)) {
+      await page.keyboard.press('Tab');
+      await expect(stopControl(page, label)).toBeFocused();
+    }
+  });
+
+  test('places each object link over its objects, at least 44 px each way', async ({ page }) => {
+    for (const screen of SCREENS) {
+      await page.setViewportSize(screen);
+      await page.goto('/');
+      const stageBox = await boxOf(page.locator('[data-desk]'));
+      const stage = { width: stageBox.width, height: stageBox.height };
+      const camera = deskCamera(stage);
+      for (const stop of DESK_STOPS) {
+        const want = stopRect(stop, camera, stage);
+        const box = await boxOf(stopControl(page, stop.label));
+        const at = `${stop.label} at ${screen.width} by ${screen.height}`;
+        expect(Math.abs(box.x - stageBox.x - want.left), at).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+        expect(Math.abs(box.y - stageBox.y - want.top), at).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+        expect(Math.abs(box.width - (want.right - want.left)), at).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+        expect(Math.abs(box.height - (want.bottom - want.top)), at).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+        expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(MIN_HIT_PX - LAYOUT_SLACK_PX);
+      }
+    }
+  });
+
+  test('sends each object to its Quick view section', async ({ page }) => {
+    await page.goto('/');
+    for (const { label, action } of DESK_STOPS) {
+      if (action.kind !== 'section') continue;
+      await expect(stopControl(page, label)).toHaveAttribute('href', `#${action.section}`);
+      await expect(page.locator(`#${action.section}`)).toBeAttached();
+    }
+    await stopControl(page, 'Projects').click();
+    await expect(page).toHaveURL(/#projects$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Projects' })).toBeInViewport();
+  });
+
+  test('hands over the résumé PDF from the printed résumé', async ({ page, request }) => {
+    await page.goto('/');
+    const href = await stopControl(page, 'Résumé').getAttribute('href');
+    expect(href).toBe('/asish_resume.pdf');
+    const response = await request.get(href ?? '');
+    expect(response.ok()).toBe(true);
+    expect(response.headers()['content-type']).toContain('pdf');
+  });
+
+  test('switches the theme from the lamp and says whether it is on', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    const lamp = stopControl(page, 'Lamp');
+    await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+    await lamp.click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(lamp).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('banner').getByRole('button', { name: /Lights/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('redraws the desk at night when the lamp is clicked', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    const desk = page.locator('[data-desk]');
+    await expect(desk).toHaveAttribute('data-desk-state', 'ready');
+    const day = await meanLightness(desk.locator('canvas'));
+    await stopControl(page, 'Lamp').click();
+    await expect.poll(() => meanLightness(desk.locator('canvas'))).toBeLessThan(day * NIGHT_SHARE);
   });
 
   test('has no axe violations in either theme', async ({ page }) => {
@@ -218,6 +319,7 @@ test.describe('on a phone', () => {
       '/quick/',
     );
     await expect(page.locator('[data-desk] canvas')).toBeHidden();
+    await expect(deskNav(page)).toBeHidden();
     await expectSectionsInOrder(page);
     expect(threeScripts(scripts)).toEqual([]);
   });

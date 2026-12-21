@@ -3,16 +3,16 @@
  * registers every three.js class, and as an Astro island it would also ship
  * react-dom; this root registers only the classes the scene uses (plan D1).
  * It feeds the scene what happens on the page: the stage's size, the theme,
- * reduced motion and which object is hovered or focused as it mounts. The
- * scene draws only when one of these changes (plan: frameloop "demand").
+ * reduced motion, which object is hovered or focused and where the pointer is.
+ * The scene draws only when one of these changes (plan: frameloop "demand").
  */
 import { addAfterEffect, createRoot, extend, invalidate, type RenderProps, type Size } from '@react-three/fiber';
 import { DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, PointLight, SpotLight } from 'three';
 import { FOV_DEGREES } from '../../../lib/desk/view';
 import { parseTheme, type Theme } from '../../../lib/theme';
-import { readHover } from '../../../scripts/desk-hover';
+import { DESK_HOVER_EVENT, readHover, type DeskHover } from '../../../scripts/desk-hover';
 import { Desk } from './Desk';
-import { createDeskInput } from './input';
+import { createDeskInput, type DeskInputStore } from './input';
 
 extend({ DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, PointLight, SpotLight });
 
@@ -57,6 +57,19 @@ function pageTheme(): Theme {
   return parseTheme(document.documentElement.dataset['theme']) ?? 'light';
 }
 
+/** Where the pointer is on the stage. Only a pointer hover moves the glow, so only then is a frame drawn. */
+function followPointer(stage: HTMLElement, input: DeskInputStore): void {
+  stage.addEventListener('pointermove', (event) => {
+    const box = stage.getBoundingClientRect();
+    const pointer = { x: event.clientX - box.left, y: event.clientY - box.top };
+    input.update({ pointer }, input.read().hover?.by === 'pointer');
+  });
+  stage.addEventListener('pointerleave', () => input.update({ pointer: null }, false));
+  stage.addEventListener(DESK_HOVER_EVENT, (event) => {
+    input.update({ hover: (event as CustomEvent<DeskHover | null>).detail });
+  });
+}
+
 /** Resolves once the first frame is on the canvas. */
 export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): Promise<void> {
   const root = createRoot(canvas);
@@ -84,5 +97,6 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
     attributeFilter: ['data-theme'],
   });
   motion.addEventListener('change', () => show({ reducedMotion: motion.matches }));
+  followPointer(stage, input);
   await firstFrame;
 }

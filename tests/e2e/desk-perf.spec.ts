@@ -149,6 +149,21 @@ test.describe('how often the desk draws', () => {
     expect(await framesIn(page, COUNT_MS)).toBe(0);
   });
 
+  // Reduced motion stops the glow, so the resize is all that can ask for a frame.
+  // Only the width changes: Chromium gives the stage a new svh height a frame
+  // after a new width, a second stage size, which is drawn once too.
+  test('once when its stage changes size', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openDesk(page);
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error('The page has no viewport');
+    const drawn = () => page.evaluate(() => (window as CountingWindow).deskFrames ?? 0);
+    const before = await drawn();
+    await page.setViewportSize({ width: 1440, height: viewport.height });
+    await page.waitForTimeout(COUNT_MS);
+    expect((await drawn()) - before).toBe(1);
+  });
+
   test(`at no more than ${MAX_DPR} device pixels per CSS pixel`, async ({ browser }) => {
     const context = await browser.newContext({ deviceScaleFactor: SHARP_SCREEN_DPR });
     const page = await context.newPage();

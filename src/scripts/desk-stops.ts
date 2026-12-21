@@ -3,10 +3,21 @@
  * uses, and again whenever the stage changes size. The links are the desk's
  * only input surface: the canvas under them never takes the pointer. The
  * poster under the scene moves with it, so its objects sit under the links too.
+ * Each time, it tells the scene the size it placed them for (DESK_SIZE_EVENT),
+ * so the camera is framed for that same size and the links stay on what it draws.
  */
 import { deskCamera, project, rectArea, stopRect, type CameraPose, type Rect, type Stage } from '../lib/desk/framing';
 import { DESK_STOPS, LAMP_LIGHT, type DeskStop } from '../lib/desk/layout';
 import { posterFit, posterKind } from '../lib/desk/poster';
+
+/** Dispatched on the stage, with its size, each time the links are placed. */
+export const DESK_SIZE_EVENT = 'desk:size';
+
+/** The stage's size in CSS pixels, or null while it has none. */
+export function stageSize(stage: HTMLElement): Stage | null {
+  const { width, height } = stage.getBoundingClientRect();
+  return width > 0 && height > 0 ? { width, height } : null;
+}
 
 function stopFor(link: HTMLElement): DeskStop {
   const stop = DESK_STOPS[Number(link.dataset['stop'])];
@@ -32,9 +43,8 @@ function placePoster(stage: HTMLElement, size: Stage, camera: CameraPose): void 
 }
 
 function place(stage: HTMLElement, nav: HTMLElement, links: readonly HTMLElement[]): void {
-  const { width, height } = stage.getBoundingClientRect();
-  if (width === 0 || height === 0) return;
-  const size = { width, height };
+  const size = stageSize(stage);
+  if (!size) return;
   const camera = deskCamera(size);
   placePoster(stage, size, camera);
   const placed = links.map((link) => ({ link, rect: stopRect(stopFor(link), camera, size) }));
@@ -47,6 +57,7 @@ function place(stage: HTMLElement, nav: HTMLElement, links: readonly HTMLElement
     .sort((a, b) => rectArea(b.rect) - rectArea(a.rect))
     .forEach(({ link, rect }, layer) => setRect(link, rect, layer + 1));
   nav.dataset['placed'] = '';
+  stage.dispatchEvent(new CustomEvent<Stage>(DESK_SIZE_EVENT, { detail: size }));
 }
 
 export function placeDeskStops(stage: HTMLElement): void {

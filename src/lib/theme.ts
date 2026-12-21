@@ -1,5 +1,8 @@
 export type Theme = 'light' | 'dark';
 
+/** Both themes, day first. */
+export const THEMES: readonly Theme[] = ['light', 'dark'];
+
 /** localStorage key. The inline no-flash script in BaseLayout uses the same key. */
 export const THEME_STORAGE_KEY = 'theme';
 

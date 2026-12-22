@@ -87,6 +87,9 @@ const pdf = withBase(profile.resume.href);
     overflow: auto;
     overscroll-behavior: contain;
     scroll-padding-top: var(--bar-height);
+    /* A thin scrollbar in the panel's ink, faint, with the paper showing through its track. */
+    scrollbar-width: thin;
+    scrollbar-color: oklch(from var(--text) l c h / 0.3) transparent;
     color: var(--text);
     background:
       linear-gradient(

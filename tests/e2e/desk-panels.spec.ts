@@ -396,6 +396,41 @@ test.describe('on a desktop', () => {
   });
 
   for (const theme of THEMES) {
+    test(`gives the panel a thin scrollbar in its ink, faint, over the paper, ${theme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.goto('/');
+      await objectButton(page, 'Projects').click();
+      await expect(dialog(page)).toBeVisible();
+      const scrollbar = await dialog(page).evaluate((panel) => {
+        /** A colour as it paints, red, green, blue and alpha from 0 to 255, whatever syntax it is written in. */
+        const painted = (colour: string) => {
+          const context = document.createElement('canvas').getContext('2d');
+          if (!context) throw new Error('No 2D canvas');
+          context.fillStyle = colour;
+          context.fillRect(0, 0, 1, 1);
+          return [...context.getImageData(0, 0, 1, 1).data];
+        };
+        const style = getComputedStyle(panel);
+        const [thumb = '', track = ''] = style.scrollbarColor.split(/(?<=\))\s+/);
+        return {
+          width: style.scrollbarWidth,
+          thumb: painted(thumb),
+          track: painted(track),
+          ink: painted(getComputedStyle(document.documentElement).getPropertyValue('--text')),
+        };
+      });
+      expect(scrollbar.width).toBe('thin');
+      const [red, green, blue, alpha = 0] = scrollbar.thumb;
+      const [inkRed, inkGreen, inkBlue] = scrollbar.ink;
+      // The thumb is the page's ink, faint: its alpha comes out of the canvas premultiplied and rounded.
+      expect(Math.abs((red ?? 0) - (inkRed ?? 0))).toBeLessThanOrEqual(3);
+      expect(Math.abs((green ?? 0) - (inkGreen ?? 0))).toBeLessThanOrEqual(3);
+      expect(Math.abs((blue ?? 0) - (inkBlue ?? 0))).toBeLessThanOrEqual(3);
+      expect(alpha).toBeGreaterThan(0);
+      expect(alpha).toBeLessThan(255 / 2);
+      expect(scrollbar.track[3], 'the track lets the paper show').toBe(0);
+    });
+
     test(`has no axe violations with each panel open, ${theme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await page.goto('/');

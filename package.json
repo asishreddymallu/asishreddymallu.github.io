@@ -16,6 +16,7 @@
     "test:e2e": "playwright test",
     "assets": "node scripts/generate-brand-assets.mjs",
     "posters": "astro build && node scripts/generate-desk-posters.mjs",
+    "resume-preview": "node scripts/generate-resume-preview.mjs",
     "lighthouse": "astro build && node scripts/lighthouse.mjs"
   },
   "dependencies": {

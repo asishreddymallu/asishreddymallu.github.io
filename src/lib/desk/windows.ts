@@ -27,6 +27,34 @@ export interface ProjectWindow {
   readonly sticker: { readonly label: string; readonly accent: WindowAccent };
 }
 
+/** What a project's frontmatter gives a window (src/lib/schemas.ts), among the rest of it. */
+export interface WindowSource {
+  readonly title: string;
+  /** The shorter title the project asks its window to show. */
+  readonly windowTitle?: string | undefined;
+  readonly summary: string;
+  readonly year: number;
+  readonly sticker: ProjectWindow['sticker'];
+}
+
+/** A title's last parenthetical, with the space before it: "MailTrace (team VERTEX)" ends in " (team VERTEX)". */
+const TRAILING_PARENTHETICAL = /\s*\([^()]*\)\s*$/u;
+
+/**
+ * The title a window shows: the one its project asks for, else the project's
+ * title without a parenthetical at its end, which says who built it rather
+ * than what it is. A title that is nothing but a parenthetical stays whole.
+ */
+export function windowTitleOf(title: string, windowTitle?: string): string {
+  if (windowTitle !== undefined) return windowTitle;
+  return title.replace(TRAILING_PARENTHETICAL, '') || title;
+}
+
+/** What the page hands the scene for a project: its window. */
+export function projectWindow({ title, windowTitle, summary, year, sticker }: WindowSource): ProjectWindow {
+  return { title: windowTitleOf(title, windowTitle), summary, year, sticker };
+}
+
 type Fields = Readonly<Record<string, unknown>>;
 
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
@@ -181,6 +209,56 @@ export function screenLayout(count: number, detail: WindowDetail): ScreenLayout 
     bar,
     barText: { x: left + units(UNITS.padX), y: bar.bottom / 2 },
     windows,
+  };
+}
+
+/** The site's fonts (tokens.css) on the screen, each with the fallbacks it has there. */
+export type ScreenFont = 'title' | 'body' | 'mono';
+const FONTS: Readonly<Record<ScreenFont, string>> = {
+  title: '600 SIZE "Fraunces Variable", "Iowan Old Style", Georgia, serif',
+  body: '400 SIZE "Manrope Variable", system-ui, sans-serif',
+  mono: '500 SIZE "JetBrains Mono Variable", ui-monospace, monospace',
+};
+
+/** `name` as a canvas font at `px`. */
+export function screenFont(name: ScreenFont, px: number): string {
+  return FONTS[name].replace('SIZE', `${px}px`);
+}
+
+/** How wide `text` is in `font` at `px`: a canvas's measureText, in the drawing, and in the tests. */
+export type Measure = (font: ScreenFont, px: number, text: string) => number;
+
+/** The chip round a sticker's label, and the gap on its line, in multiples of the smallest text. */
+export const CHIP = { height: 1.3, padX: 0.4, radius: 0.22, gap: 0.45 } as const;
+
+/** Where the first line of a window goes: its sticker chip, then its title, up to where the year starts. */
+export interface WindowLine {
+  readonly chip: Rect;
+  readonly titleLeft: number;
+  readonly titleRight: number;
+}
+
+/**
+ * The first line of a window: the sticker chip, sized to its label, then the
+ * title in the room left to it. With a summary showing, the year takes the
+ * line's end. Shared by the drawing and the tests, so what they find to fit is
+ * what is drawn.
+ */
+export function windowLine(
+  project: ProjectWindow,
+  { box, title, summary }: WindowPlace,
+  { text, padX }: ScreenLayout,
+  measure: Measure,
+): WindowLine {
+  const chipLeft = box.left + padX;
+  const chipRight = chipLeft + measure('mono', text, project.sticker.label) + 2 * CHIP.padX * text;
+  const half = (CHIP.height * text) / 2;
+  let titleRight = box.right - padX;
+  if (summary !== null) titleRight -= measure('mono', text, String(project.year)) + CHIP.gap * text;
+  return {
+    chip: { left: chipLeft, top: title - half, right: chipRight, bottom: title + half },
+    titleLeft: chipRight + CHIP.gap * text,
+    titleRight,
   };
 }
 

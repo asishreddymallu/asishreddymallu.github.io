@@ -194,6 +194,17 @@ const cycle = profile.heroWords.length * SECONDS_PER_WORD;
     font-size: clamp(2.5rem, 21.5svh - 7.25rem, 4rem);
   }
 
+  /*
+   * Upright, the stage is held to a share of its width (DeskStage.astro), so
+   * the band is a share of that, not of the screen's height: the same size
+   * from the stage's own height, which is that share of the band's width.
+   */
+  @media (orientation: portrait) {
+    :global(html[data-desk-mode='desk']) .on-desk h1 {
+      font-size: clamp(2.5rem, calc(21.5cqw * var(--portrait-stage-ratio) - 6.22875rem), 4rem);
+    }
+  }
+
   :global(html[data-desk-mode='desk']) .on-desk .line {
     font-size: 1.25rem;
   }

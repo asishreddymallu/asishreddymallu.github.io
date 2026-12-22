@@ -46,6 +46,14 @@ const WEBP = { quality: 85, effort: 6 };
 /** How far an edge is smoothed along its length before it is copied outwards, in poster pixels. */
 const EDGE_SMOOTHING_SIGMA = 24;
 
+/**
+ * The stage held to the poster's size, whatever the page's own rules make of the render's window.
+ * The phone poster's is almost square and a pixel taller than wide, which the page counts as
+ * upright and holds to a share of its width (DeskStage.astro).
+ */
+const stageCss = ({ width, height }) =>
+  `[data-desk] { width: ${width}px !important; height: ${height}px !important; aspect-ratio: auto !important; }`;
+
 /** The scene on a poster's stage, in one theme, as a PNG the stage's size. */
 async function drawScene(browser, kind, theme) {
   const { stage } = POSTER_RENDERS[kind];
@@ -56,6 +64,12 @@ async function drawScene(browser, kind, theme) {
     reducedMotion: 'reduce',
   });
   try {
+    // In the page's own head, so the stage has its size before the scene is made for it.
+    await page.route(`${ORIGIN}/`, async (route) => {
+      const response = await route.fetch();
+      const html = (await response.text()).replace('</head>', `<style>${stageCss(stage)}</style></head>`);
+      await route.fulfill({ response, body: html });
+    });
     await page.goto(`${ORIGIN}/`);
     const settled = page.locator('[data-desk][data-desk-state="ready"], [data-desk][data-desk-state="failed"]');
     await settled.waitFor({ timeout: READY_WAIT_MS });

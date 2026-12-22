@@ -32,6 +32,11 @@ export function createProjectSchema<T extends z.ZodType>(image: () => T) {
   return z
     .object({
       title: text,
+      /**
+       * A shorter title for the project's window on the laptop screen, where a long one
+       * is cut. Without one the window shows the title less any parenthetical at its end.
+       */
+      windowTitle: text.optional(),
       summary: text.max(SUMMARY_MAX_LENGTH),
       /** One verified number for the Quick view row, e.g. "4,363 tests". */
       headline: text.max(HEADLINE_MAX_LENGTH).optional(),

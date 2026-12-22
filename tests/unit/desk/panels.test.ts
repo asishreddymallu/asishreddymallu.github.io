@@ -29,7 +29,7 @@ const SKETCHED = { wide: { width: 1440, height: 824 }, small: { width: 1024, hei
 const STAGES: readonly Stage[] = [
   SKETCHED.wide,
   SKETCHED.small,
-  { width: 768, height: 948 },
+  { width: 768, height: 660 },
   { width: 1280, height: 644 },
   { width: 1366, height: 692 },
   { width: 1920, height: 1004 },

@@ -12,18 +12,23 @@ import { deskColour, glow, PALETTE } from '../../../src/lib/desk/palette';
 import { panelCamera, stopOf } from '../../../src/lib/desk/panels';
 import { partPoints } from '../../../src/lib/desk/parts';
 import {
+  CHIP,
   fitText,
   MIN_SCREEN_TEXT_PX,
   onScreenPx,
   parseWindows,
+  projectWindow,
   SCREEN_CANVAS,
   SCREEN_CLEAR,
   SCREEN_GLOW,
   screenColours,
+  screenFont,
   screenLayout,
   WINDOW_ACCENTS,
   windowDetail,
+  windowLine,
   windowsHeader,
+  windowTitleOf,
   type ProjectWindow,
 } from '../../../src/lib/desk/windows';
 import { ACCENTS } from '../../../src/lib/schemas';
@@ -44,8 +49,8 @@ function closeUpScreenPx(width: number, height: number): number {
   return bottom - top;
 }
 
-/** The stages of the 1440x900, 1024x768 and 768x1024 screens: the window less the 4.75 rem top bar. */
-const STAGES = { wide: [1440, 824], laptop: [1024, 692], upright: [768, 948] } as const;
+/** The stages of the 1440x900, 1024x768 and 768x1024 screens: the window less the 4.75 rem top bar, and upright no taller than 0.86 of its width. */
+const STAGES = { wide: [1440, 824], laptop: [1024, 692], upright: [768, 660] } as const;
 
 const inside = (inner: Rect, outer: Rect) =>
   inner.left >= outer.left && inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom;
@@ -268,6 +273,115 @@ describe('screenColours', () => {
     for (const theme of THEMES) {
       for (const accent of WINDOW_ACCENTS) expect(screenColours(theme).chips[accent].fill).toBe(PALETTE.light[accent]);
     }
+  });
+});
+
+describe('windowTitleOf', () => {
+  it('shows the window title a project gives', () => {
+    expect(windowTitleOf('Digital Circuits Suite', 'Digital Circuits')).toBe('Digital Circuits');
+  });
+
+  it('otherwise drops a trailing parenthetical from the title', () => {
+    expect(windowTitleOf('MailTrace (team VERTEX)')).toBe('MailTrace');
+    expect(windowTitleOf('MailTrace   (team VERTEX) ')).toBe('MailTrace');
+  });
+
+  it('drops only the last of several trailing parentheticals', () => {
+    expect(windowTitleOf('Atlas (RISC-V) (v2)')).toBe('Atlas (RISC-V)');
+  });
+
+  it('keeps a title with no parenthetical at its end', () => {
+    expect(windowTitleOf('Atlas')).toBe('Atlas');
+    expect(windowTitleOf('Atlas (v2) simulator')).toBe('Atlas (v2) simulator');
+  });
+
+  it('keeps a title that is nothing but a parenthetical, which would leave the window nameless', () => {
+    expect(windowTitleOf('(Beta)')).toBe('(Beta)');
+  });
+});
+
+describe('projectWindow', () => {
+  const VERTEX = {
+    title: 'MailTrace (team VERTEX)',
+    summary: 'Email forensics.',
+    year: 2026,
+    sticker: { label: 'SIH 2026', accent: 'ball' },
+    headline: 'not a window field',
+  } as const;
+
+  it('hands the scene what a window shows, its title as the window shows it', () => {
+    expect(projectWindow(VERTEX)).toEqual({
+      title: 'MailTrace',
+      summary: 'Email forensics.',
+      year: 2026,
+      sticker: { label: 'SIH 2026', accent: 'ball' },
+    });
+  });
+
+  it('shows the window title the project asks for', () => {
+    expect(projectWindow({ ...VERTEX, windowTitle: 'VERTEX' }).title).toBe('VERTEX');
+  });
+
+  it('hands over what parseWindows accepts', () => {
+    expect(parseWindows([projectWindow(VERTEX)])).toHaveLength(1);
+  });
+});
+
+describe('windowLine', () => {
+  /** Every letter is as wide as half its font size, in every font. */
+  const half = (_font: string, px: number, text: string) => text.length * px * 0.5;
+  const SIX = { ...ATLAS, title: 'Atlas', year: 2026 };
+
+  it('sets the chip at the window’s left padding, as wide as its label and padding, and as high as its line', () => {
+    const layout = screenLayout(2, 'summary');
+    const place = layout.windows[0];
+    if (!place) throw new Error('two windows');
+    const { chip } = windowLine(SIX, place, layout, half);
+    const label = 'RISC-V'.length * layout.text * 0.5;
+    expect(chip.left).toBe(place.box.left + layout.padX);
+    expect(chip.right - chip.left).toBeCloseTo(label + 2 * CHIP.padX * layout.text, 6);
+    expect(chip.bottom - chip.top).toBeCloseTo(CHIP.height * layout.text, 6);
+    expect((chip.top + chip.bottom) / 2).toBeCloseTo(place.title, 6);
+  });
+
+  it('starts the title a gap after the chip and, with titles alone, ends it at the window’s right padding', () => {
+    const layout = screenLayout(3, 'title');
+    const place = layout.windows[1];
+    if (!place) throw new Error('three windows');
+    const line = windowLine(SIX, place, layout, half);
+    expect(line.titleLeft).toBeCloseTo(line.chip.right + CHIP.gap * layout.text, 6);
+    expect(line.titleRight).toBe(place.box.right - layout.padX);
+  });
+
+  it('leaves the year its room at the end of the line when a summary shows', () => {
+    const layout = screenLayout(3, 'summary');
+    const place = layout.windows[1];
+    if (!place) throw new Error('three windows');
+    const year = '2026'.length * layout.text * 0.5;
+    expect(windowLine(SIX, place, layout, half).titleRight).toBeCloseTo(
+      place.box.right - layout.padX - year - CHIP.gap * layout.text,
+      6,
+    );
+  });
+
+  it('measures the label and the year in the mono font at the small text size', () => {
+    const layout = screenLayout(2, 'summary');
+    const place = layout.windows[0];
+    if (!place) throw new Error('two windows');
+    const asked: string[] = [];
+    windowLine(SIX, place, layout, (font, px, text) => {
+      asked.push(`${font} ${px} ${text}`);
+      return 0;
+    });
+    expect(asked).toEqual([`mono ${layout.text} RISC-V`, `mono ${layout.text} 2026`]);
+  });
+});
+
+describe('screenFont', () => {
+  it('names the site’s fonts, each with its fallbacks, at the size asked', () => {
+    expect(screenFont('title', 24)).toBe('600 24px "Fraunces Variable", "Iowan Old Style", Georgia, serif');
+    expect(screenFont('body', 13.5)).toBe('400 13.5px "Manrope Variable", system-ui, sans-serif');
+    expect(screenFont('mono', 12)).toBe('500 12px "JetBrains Mono Variable", ui-monospace, monospace');
   });
 });
 

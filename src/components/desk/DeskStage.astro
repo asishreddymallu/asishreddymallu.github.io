@@ -11,11 +11,13 @@
  * lists the published projects for the scene, which draws a window for each
  * on the laptop screen (src/lib/desk/windows.ts).
  * What shows depends on the mode DeskMode.astro puts on <html>:
- * - desk: all of it, filling the screen below the top bar;
+ * - desk: all of it, filling the screen below the top bar (held upright, no taller than
+ *   PORTRAIT_STAGE_HEIGHT_RATIO of its width);
  * - poster (phones): the hero, then the poster and a note;
  * - off, or no mode at all (JavaScript off): the hero alone, as on the Quick view.
  */
 import { FLIGHT_BACK_MS } from '../../lib/desk/flight';
+import { PORTRAIT_STAGE_HEIGHT_RATIO } from '../../lib/desk/framing';
 import { GLOW_WAVES } from '../../lib/desk/idle';
 import { DESK_STOPS } from '../../lib/desk/layout';
 import { panelOf } from '../../lib/desk/panels';
@@ -28,19 +30,14 @@ import {
   type PosterFormat,
   type PosterKind,
 } from '../../lib/desk/poster';
-import type { ProjectWindow } from '../../lib/desk/windows';
+import { projectWindow, type ProjectWindow } from '../../lib/desk/windows';
 import { getPublishedProjects } from '../../lib/astro/collections';
 import { THEMES, type Theme } from '../../lib/theme';
 import { withBase } from '../../lib/url';
 import DeskPanel from './DeskPanel.astro';
 
 /** What each project's window on the laptop screen shows, in the order the site lists them. */
-const windows: ProjectWindow[] = (await getPublishedProjects()).map(({ data: { title, summary, year, sticker } }) => ({
-  title,
-  summary,
-  year,
-  sticker,
-}));
+const windows: ProjectWindow[] = (await getPublishedProjects()).map(({ data }) => projectWindow(data));
 
 /** The panel's id, which each object's button names as the dialog it opens. */
 const PANEL_ID = 'desk-panel';
@@ -72,8 +69,12 @@ const posterVars: [string, string][] = [
   ['--phone-poster-size', PHONE_POSTER_COVER.size],
   ['--phone-poster-position', PHONE_POSTER_COVER.position],
 ];
-/** And how long the camera takes to fly home, so what it hid comes back as it lands. */
-const stageVars: [string, string][] = [...posterVars, ['--flight-back', `${FLIGHT_BACK_MS}ms`]];
+/** How long the camera takes to fly home, so what it hid comes back as it lands, and how tall an upright stage is. */
+const stageVars: [string, string][] = [
+  ...posterVars,
+  ['--flight-back', `${FLIGHT_BACK_MS}ms`],
+  ['--portrait-stage-ratio', String(PORTRAIT_STAGE_HEIGHT_RATIO)],
+];
 const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join('; ');
 ---
 
@@ -191,6 +192,24 @@ const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join(';
   :global(html[data-desk-mode='desk']) .desk {
     position: relative;
     height: calc(100svh - var(--topbar-height));
+  }
+
+  /*
+   * Upright, the stage is no taller than a share of its width (PORTRAIT_STAGE_HEIGHT_RATIO): the
+   * desk fills the width, so more height only adds blank wall and empty desk, and the page's
+   * next section shows below it. The band is a container, so the hero's name can follow the
+   * stage's width (Hero.astro).
+   */
+  @media (orientation: portrait) {
+    :global(html[data-desk-mode='desk']) .desk {
+      height: auto;
+      min-height: 0;
+      aspect-ratio: calc(1 / var(--portrait-stage-ratio));
+    }
+
+    :global(html[data-desk-mode='desk']) .band {
+      container-type: inline-size;
+    }
   }
 
   :global(html[data-desk-mode='desk']) .band {

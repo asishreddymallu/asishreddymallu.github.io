@@ -5,8 +5,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
-import { deskCamera, MIN_HIT_PX, SAFE_AREA, stopRect } from '../../src/lib/desk/framing';
-import { DESK_STOPS } from '../../src/lib/desk/layout';
+import {
+  deskCamera,
+  MIN_HIT_PX,
+  pointsRect,
+  PORTRAIT_STAGE_HEIGHT_RATIO,
+  SAFE_AREA,
+  stopRect,
+} from '../../src/lib/desk/framing';
+import { DESK_OBJECTS, DESK_STOPS } from '../../src/lib/desk/layout';
 import { posterFileSize, posterFit, posterKind, posterPath } from '../../src/lib/desk/poster';
 import { THEMES } from '../../src/lib/theme';
 import { networkIdle, scriptsOf, threeScripts } from './page-scripts';
@@ -17,6 +24,8 @@ const TOUR = ['Projects', 'Skills', 'Achievements', 'Experience', 'About', 'Rés
 /** Tablet and desktop screens the hero band and the link layer must hold on. */
 const SCREENS = [
   { width: 768, height: 1024 },
+  { width: 820, height: 1180 },
+  { width: 1024, height: 1366 },
   { width: 1024, height: 768 },
   { width: 1280, height: 720 },
   { width: 1280, height: 800 },
@@ -24,6 +33,8 @@ const SCREENS = [
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
 ];
+/** The most of an upright stage that may be blank wall above the objects and empty desk below them. */
+const MAX_BLANK_SHARE = 0.27;
 /** Room the hero leaves above the band's lower edge, where the objects start. */
 const BAND_ROOM_PX = 4;
 /** The smallest display size in DESIGN.md (2.5rem), which the name never goes under. */
@@ -297,16 +308,36 @@ test.describe('on a desktop', () => {
     expect(posters).toEqual([poster]);
   });
 
-  test('fills the screen below the top bar', async ({ page }) => {
+  test('fills the screen below the top bar, held upright to its height ratio', async ({ page }) => {
     for (const screen of SCREENS) {
       await page.setViewportSize(screen);
       await page.goto('/');
       const bar = await boxOf(page.getByRole('banner'));
       const stage = await boxOf(page.locator('[data-desk]'));
-      expect(Math.abs(stage.y - (bar.y + bar.height)), `top at ${screen.width}`).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
-      expect(Math.abs(stage.y + stage.height - screen.height), `bottom at ${screen.width}`).toBeLessThanOrEqual(
-        LAYOUT_SLACK_PX,
-      );
+      const at = `at ${screen.width} by ${screen.height}`;
+      expect(Math.abs(stage.y - (bar.y + bar.height)), `top ${at}`).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+      if (screen.height > screen.width) {
+        const height = stage.width * PORTRAIT_STAGE_HEIGHT_RATIO;
+        expect(Math.abs(stage.height - height), `height ${at}`).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+      } else {
+        expect(Math.abs(stage.y + stage.height - screen.height), `bottom ${at}`).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+      }
+    }
+  });
+
+  test(`leaves at most ${MAX_BLANK_SHARE * 100}% of an upright stage as blank wall and empty desk`, async ({
+    page,
+  }) => {
+    const points = DESK_OBJECTS.flatMap(({ outline }) => outline);
+    for (const screen of SCREENS.filter(({ width, height }) => height > width)) {
+      await page.setViewportSize(screen);
+      await page.goto('/');
+      await expect(page.locator('[data-desk]')).toHaveAttribute('data-desk-state', 'ready');
+      const box = await boxOf(page.locator('[data-desk]'));
+      const stage = { width: box.width, height: box.height };
+      const { top, bottom } = pointsRect(points, deskCamera(stage), stage);
+      const blank = top / stage.height - SAFE_AREA.top + (1 - bottom / stage.height);
+      expect(blank, `at ${screen.width} by ${screen.height}`).toBeLessThanOrEqual(MAX_BLANK_SHARE);
     }
   });
 

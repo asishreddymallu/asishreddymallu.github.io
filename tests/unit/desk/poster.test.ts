@@ -32,7 +32,12 @@ import {
   type PosterKind,
   type PosterPlacement,
 } from '../../../src/lib/desk/poster';
-import { POSTER_INPUTS, posterFingerprint } from '../../../src/lib/desk/poster-fingerprint';
+import {
+  POSTER_INPUTS,
+  POSTER_PROJECTS,
+  posterFingerprint,
+  windowFrontmatter,
+} from '../../../src/lib/desk/poster-fingerprint';
 import { THEMES } from '../../../src/lib/theme';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -51,8 +56,9 @@ const NARROW: readonly Stage[] = [
   { width: 1024, height: 692 },
   { width: 1180, height: 744 },
   { width: 1280, height: 948 },
-  { width: 768, height: 948 },
-  { width: 1024, height: 1290 },
+  { width: 768, height: 660 },
+  { width: 820, height: 705 },
+  { width: 1024, height: 881 },
 ];
 /** On those the poster may miss the scene by this share of the stage's width: a nudge under the crossfade. */
 const MAX_MISS_SHARE = 0.014;
@@ -114,7 +120,7 @@ describe('posterKind', () => {
 
   it('shows the desktop poster on landscape stages and the phone one on upright tablets', () => {
     expect(WIDE.map(posterKind)).toEqual(WIDE.map(() => 'desk'));
-    expect(posterKind({ width: 768, height: 948 })).toBe('phone');
+    expect(posterKind({ width: 768, height: 660 })).toBe('phone');
   });
 });
 
@@ -213,6 +219,61 @@ describe('posterPath', () => {
   });
 });
 
+describe('windowFrontmatter', () => {
+  const project = (frontmatter: string, body = 'The case study.') => `---\n${frontmatter}\n---\n\n${body}\n`;
+  const ATLAS = [
+    '# A note for the author.',
+    'title: Atlas',
+    'windowTitle: Atlas Lab',
+    'summary: >-',
+    '  A RISC-V simulator',
+    '',
+    '  for learning microarchitecture.',
+    'headline: 4,363 tests',
+    'stack: [C++20, Qt 6]',
+    'year: 2026',
+    'order: 1',
+    'sticker: { label: RISC-V, accent: screen }',
+    'screenshots:',
+    '  - src: ../../assets/projects/atlas.webp',
+  ].join('\n');
+
+  it('keeps the fields a laptop window shows, with the lines that carry them on, and drops the rest', () => {
+    expect(windowFrontmatter(project(ATLAS))).toBe(
+      [
+        'title: Atlas',
+        'windowTitle: Atlas Lab',
+        'summary: >-',
+        '  A RISC-V simulator',
+        '',
+        '  for learning microarchitecture.',
+        'year: 2026',
+        'order: 1',
+        'sticker: { label: RISC-V, accent: screen }',
+      ].join('\n'),
+    );
+  });
+
+  it('changes when what a window shows changes, or whether it shows', () => {
+    const before = windowFrontmatter(project(ATLAS));
+    expect(windowFrontmatter(project(ATLAS.replace('title: Atlas', 'title: Atlas 2')))).not.toBe(before);
+    expect(windowFrontmatter(project(ATLAS.replace('windowTitle: Atlas Lab', 'windowTitle: Atlas')))).not.toBe(before);
+    expect(windowFrontmatter(project(`${ATLAS}\ndraft: true`))).not.toBe(before);
+    expect(windowFrontmatter(project(ATLAS.replace('accent: screen', 'accent: lamp')))).not.toBe(before);
+  });
+
+  it('stays the same when only the case study, the stack or the screenshots change', () => {
+    const before = windowFrontmatter(project(ATLAS));
+    expect(windowFrontmatter(project(ATLAS, 'A longer case study.'))).toBe(before);
+    expect(windowFrontmatter(project(ATLAS.replace('Qt 6', 'Qt 6, Lua')))).toBe(before);
+    expect(windowFrontmatter(project(`${ATLAS}\n  - src: ../../assets/projects/cache.webp`))).toBe(before);
+  });
+
+  it('reads a file with no frontmatter as showing nothing', () => {
+    expect(windowFrontmatter('Just a body.')).toBe('');
+  });
+});
+
 describe('the committed posters', () => {
   const manifest = JSON.parse(readFileSync(join(ROOT, 'scripts/desk-poster-manifest.json'), 'utf8')) as {
     fingerprint: string;
@@ -224,7 +285,7 @@ describe('the committed posters', () => {
 
   it('are fingerprinted from files and folders that exist', () => {
     expect(POSTER_INPUTS.length).toBeGreaterThan(0);
-    for (const input of POSTER_INPUTS) expect(existsSync(join(ROOT, input)), input).toBe(true);
+    for (const input of [...POSTER_INPUTS, POSTER_PROJECTS]) expect(existsSync(join(ROOT, input)), input).toBe(true);
   });
 
   it.each(

@@ -11,27 +11,26 @@ import { useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { CanvasTexture, SRGBColorSpace, type MeshStandardMaterial } from 'three';
 import type { Rect } from '../../../lib/desk/framing';
 import {
+  CHIP,
   fitText,
   SCREEN_CANVAS,
   screenColours,
+  screenFont,
   screenLayout,
   windowDetail,
+  windowLine,
   windowsHeader,
+  type Measure,
   type ProjectWindow,
   type ScreenColours,
+  type ScreenFont,
   type ScreenLayout,
   type WindowPlace,
 } from '../../../lib/desk/windows';
 import type { Theme } from '../../../lib/theme';
 
-/** The site's fonts (tokens.css), each with the fallbacks it has there. */
-const FONTS = {
-  title: '600 SIZE "Fraunces Variable", "Iowan Old Style", Georgia, serif',
-  body: '400 SIZE "Manrope Variable", system-ui, sans-serif',
-  mono: '500 SIZE "JetBrains Mono Variable", ui-monospace, monospace',
-} as const;
-type Font = keyof typeof FONTS;
-const font = (name: Font, px: number) => FONTS[name].replace('SIZE', `${px}px`);
+/** The fonts the screen is drawn in (windows.ts), to wait for. */
+const FONT_NAMES: readonly ScreenFont[] = ['title', 'body', 'mono'];
 
 /** How long the scene waits for the fonts before it draws the windows in their fallbacks. */
 const FONT_WAIT_MS = 3000;
@@ -48,13 +47,10 @@ export function screenFontsReady(): Promise<void> {
       clearTimeout(waited);
       resolve();
     };
-    const names = Object.keys(FONTS) as Font[];
-    Promise.all(names.map((name) => document.fonts.load(font(name, 16)))).then(done, done);
+    Promise.all(FONT_NAMES.map((name) => document.fonts.load(screenFont(name, 16)))).then(done, done);
   });
 }
 
-/** The chip round a sticker's label, and the gaps on its line, in multiples of the smallest text. */
-const CHIP = { height: 1.3, padX: 0.4, radius: 0.22, gap: 0.45 } as const;
 /** How round the windows' corners are, in multiples of the smallest text. */
 const WINDOW_RADIUS = 0.3;
 
@@ -90,42 +86,40 @@ function write(context: CanvasRenderingContext2D, text: string, x: number, y: nu
 function drawWindow(
   context: CanvasRenderingContext2D,
   project: ProjectWindow,
-  { box, title, summary }: WindowPlace,
+  place: WindowPlace,
   layout: ScreenLayout,
   colours: ScreenColours,
 ) {
+  const { box, title, summary } = place;
   const { text, padX } = layout;
   fillRounded(context, box, WINDOW_RADIUS * text, colours.card);
-  const left = box.left + padX;
-  let right = box.right - padX;
 
-  context.font = font('mono', text);
-  const chip = colours.chips[project.sticker.accent];
-  const label = project.sticker.label;
-  const chipWidth = context.measureText(label).width + 2 * CHIP.padX * text;
-  const chipBox = { left, top: title - (CHIP.height * text) / 2, right: left + chipWidth, bottom: title + (CHIP.height * text) / 2 };
-  fillRounded(context, chipBox, CHIP.radius * text, chip.fill);
-  context.fillStyle = chip.text;
-  context.fillText(label, left + CHIP.padX * text, title);
+  const measure: Measure = (name, px, line) => {
+    context.font = screenFont(name, px);
+    return context.measureText(line).width;
+  };
+  const { chip, titleLeft, titleRight } = windowLine(project, place, layout, measure);
+  const accent = colours.chips[project.sticker.accent];
+  fillRounded(context, chip, CHIP.radius * text, accent.fill);
+  context.font = screenFont('mono', text);
+  context.fillStyle = accent.text;
+  context.fillText(project.sticker.label, chip.left + CHIP.padX * text, title);
 
   if (summary !== null) {
-    const year = String(project.year);
     context.fillStyle = colours.muted;
     context.textAlign = 'right';
-    context.fillText(year, right, title);
+    context.fillText(String(project.year), box.right - padX, title);
     context.textAlign = 'left';
-    right -= context.measureText(year).width + CHIP.gap * text;
   }
 
-  const titleLeft = chipBox.right + CHIP.gap * text;
-  context.font = font('title', layout.title);
+  context.font = screenFont('title', layout.title);
   context.fillStyle = colours.ink;
-  write(context, project.title, titleLeft, title, right - titleLeft);
+  write(context, project.title, titleLeft, title, titleRight - titleLeft);
 
   if (summary !== null) {
-    context.font = font('body', text);
+    context.font = screenFont('body', text);
     context.fillStyle = colours.muted;
-    write(context, project.summary, left, summary, box.right - padX - left);
+    write(context, project.summary, box.left + padX, summary, box.right - padX - (box.left + padX));
   }
 }
 
@@ -147,7 +141,7 @@ function drawScreen(
   context.fillRect(bar.left, bar.top, bar.right - bar.left, bar.bottom - bar.top);
   context.textBaseline = 'middle';
   context.textAlign = 'left';
-  context.font = font('mono', layout.text);
+  context.font = screenFont('mono', layout.text);
   context.fillStyle = colours.barText;
   context.fillText(windowsHeader(windows.length), barText.x, barText.y);
 

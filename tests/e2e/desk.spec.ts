@@ -18,10 +18,20 @@ const TOUR = ['Projects', 'Skills', 'Achievements', 'Experience', 'About', 'Rés
 const SCREENS = [
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
+  { width: 1280, height: 720 },
   { width: 1280, height: 800 },
+  { width: 1366, height: 768 },
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
 ];
+/** Room the hero leaves above the band's lower edge, where the objects start. */
+const BAND_ROOM_PX = 4;
+/** The smallest display size in DESIGN.md (2.5rem), which the name never goes under. */
+const NAME_MIN_PX = 40;
+/** The name's least size on a 1440 by 900 screen. */
+const NAME_AT_1440_PX = 48;
+/** The hero's one small line, above the name. */
+const EYEBROW = /^Hyderabad, IN\s·\sB\.Tech Computer Science, IIT Hyderabad ’29$/;
 const POSTER_NOTE = 'Explore on desktop or use Quick view';
 /** How far a channel (0 to 255) must sit from the page colour for a pixel to count as drawn. */
 const DRAWN_CHANNEL_GAP = 40;
@@ -35,9 +45,10 @@ const ON_PHONES_THE_POSTER_STAYS = 'Phones get the poster until the mobile shelf
 const PHONES_ONLY = 'Tablets and desktops get the live desk';
 
 const deskNav = (page: Page) => page.getByRole('navigation', { name: 'Desk' });
-const stopControl = (page: Page, label: string) =>
-  deskNav(page).getByRole(label === 'Lamp' ? 'button' : 'link', { name: label, exact: true });
+/** Each object is a button: the lamp switches the theme, the others open their panel (desk-panels.spec.ts). */
+const stopControl = (page: Page, label: string) => deskNav(page).getByRole('button', { name: label, exact: true });
 const deskMode = (page: Page) => page.locator('html');
+const heroRegion = (page: Page) => page.getByRole('region', { name: 'Asish Reddy Mallu' });
 const imagePreload = (page: Page) => page.locator('link[rel="preload"][as="image"]');
 /** Where the posters are served, under the site's root. */
 const POSTERS_AT = '/desk/poster-';
@@ -299,25 +310,68 @@ test.describe('on a desktop', () => {
     }
   });
 
-  test('keeps the hero inside the band above the objects', async ({ page }) => {
+  test(`keeps the hero inside the band above the objects, ${BAND_ROOM_PX} px clear of them`, async ({ page }) => {
     for (const screen of SCREENS) {
       await page.setViewportSize(screen);
       await page.goto('/');
       await page.evaluate(() => document.fonts.ready);
       const stage = await boxOf(page.locator('[data-desk]'));
-      const hero = await boxOf(page.getByRole('region', { name: 'Asish Reddy Mallu' }));
+      const hero = await boxOf(heroRegion(page));
       const band = stage.y + stage.height * SAFE_AREA.top;
-      expect(hero.y + hero.height, `at ${screen.width} by ${screen.height}`).toBeLessThanOrEqual(band);
+      expect(hero.y + hero.height, `at ${screen.width} by ${screen.height}`).toBeLessThanOrEqual(band - BAND_ROOM_PX);
     }
   });
 
-  test('lists the objects in tour order: links, then the lamp button', async ({ page }) => {
+  test(`keeps the name at ${NAME_MIN_PX} px or more, and ${NAME_AT_1440_PX} px or more at 1440 by 900`, async ({
+    page,
+  }) => {
+    const nameSize = () =>
+      heroRegion(page)
+        .getByRole('heading', { level: 1 })
+        .evaluate((name) => Number.parseFloat(getComputedStyle(name).fontSize));
+    for (const screen of SCREENS) {
+      await page.setViewportSize(screen);
+      await page.goto('/');
+      expect(await nameSize(), `at ${screen.width} by ${screen.height}`).toBeGreaterThanOrEqual(NAME_MIN_PX);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    expect(await nameSize()).toBeGreaterThanOrEqual(NAME_AT_1440_PX);
+  });
+
+  test('stacks the hero in reading order on one left edge: eyebrow, name, line, then the buttons', async ({
+    page,
+  }) => {
+    for (const screen of SCREENS) {
+      await page.setViewportSize(screen);
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      const hero = heroRegion(page);
+      const rows = await Promise.all(
+        [
+          hero.getByText(EYEBROW),
+          hero.getByRole('heading', { level: 1 }),
+          hero.locator('[data-hero-rotator]'),
+          hero.getByRole('link', { name: 'Résumé (PDF)' }),
+        ].map(boxOf),
+      );
+      rows.slice(1).forEach((row, index) => {
+        const above = rows[index];
+        if (!above) throw new Error('Each hero row after the first has one above it');
+        const at = `row ${index + 2} at ${screen.width} by ${screen.height}`;
+        expect(row.y, at).toBeGreaterThanOrEqual(above.y + above.height - LAYOUT_SLACK_PX);
+        expect(Math.abs(row.x - above.x), at).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+      });
+    }
+  });
+
+  test('lists the objects in tour order, each a button', async ({ page }) => {
     await page.goto('/');
     for (const label of TOUR) await expect(stopControl(page, label)).toBeAttached();
     const names = await deskNav(page)
       .locator('a, button')
-      .evaluateAll((items) => items.map((item) => item.textContent?.trim()));
-    expect(names).toEqual(TOUR);
+      .evaluateAll((items) => items.map((item) => `${item.localName} ${item.textContent?.trim()}`));
+    expect(names).toEqual(TOUR.map((label) => `button ${label}`));
   });
 
   test('tabs through the objects in tour order', async ({ page }) => {
@@ -347,27 +401,6 @@ test.describe('on a desktop', () => {
         expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(MIN_HIT_PX - LAYOUT_SLACK_PX);
       }
     }
-  });
-
-  test('sends each object to its Quick view section', async ({ page }) => {
-    await page.goto('/');
-    for (const { label, action } of DESK_STOPS) {
-      if (action.kind !== 'section') continue;
-      await expect(stopControl(page, label)).toHaveAttribute('href', `#${action.section}`);
-      await expect(page.locator(`#${action.section}`)).toBeAttached();
-    }
-    await stopControl(page, 'Projects').click();
-    await expect(page).toHaveURL(/#projects$/);
-    await expect(page.getByRole('heading', { level: 2, name: 'Projects' })).toBeInViewport();
-  });
-
-  test('hands over the résumé PDF from the printed résumé', async ({ page, request }) => {
-    await page.goto('/');
-    const href = await stopControl(page, 'Résumé').getAttribute('href');
-    expect(href).toBe('/asish_resume.pdf');
-    const response = await request.get(href ?? '');
-    expect(response.ok()).toBe(true);
-    expect(response.headers()['content-type']).toContain('pdf');
   });
 
   test('switches the theme from the lamp and says whether it is on', async ({ page }) => {

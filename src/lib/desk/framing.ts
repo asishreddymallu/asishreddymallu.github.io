@@ -6,13 +6,26 @@
  * places the link layer with it, the scene places the camera with it, and the
  * tests check the composition.
  */
-import { add, boxCentre, boxCorners, cross, dot, normalize, scale, sub, type Box, type Vec3 } from './geometry.ts';
+import {
+  add,
+  boundsOf,
+  boxCentre,
+  boxCorners,
+  cross,
+  dot,
+  normalize,
+  scale,
+  sub,
+  type Box,
+  type Vec3,
+} from './geometry.ts';
 import {
   DESK_OBJECTS,
   DESK_TOP,
   DESK_WIDTH,
   deskObject,
   FOCUS,
+  LAPTOP_SCREEN,
   type DeskObjectId,
   type DeskStop,
 } from './layout.ts';
@@ -197,19 +210,37 @@ export function deskCamera(stage: Stage): CameraPose {
 /**
  * The desk top to draw on `stage`: the 1.6 m desk, widened where a wide screen
  * would show its back corners and deepened where a tall one would show its
- * front edge, so it always runs off both sides and the bottom.
+ * front edge, so it always runs off both sides and the bottom: for `camera`,
+ * and for each of `others` too (the close-ups beside the panels, which look
+ * the same way from elsewhere), so no view the camera flies to shows an edge.
  */
-export function deskSlab(stage: Stage, camera: CameraPose): Box {
+export function deskSlab(stage: Stage, camera: CameraPose, others: readonly CameraPose[] = []): Box {
   const [, bottom, back] = DESK_TOP.min;
   const [, top, front] = DESK_TOP.max;
   const middle = camera.target[0];
-  const centre = project([middle, top, back], camera, stage).x;
-  const perMetre = project([middle + 1, top, back], camera, stage).x - centre;
-  const half = Math.max(DESK_WIDTH / 2, (stage.width - centre) / perMetre + SLAB_OVERHANG);
+  const views = [camera, ...others];
+  const sides = views.map((view) => backEdgeSides(stage, view, top, back));
   return {
-    min: [middle - half, bottom, back],
-    max: [middle + half, top, frontBelowStage(stage, camera, front)],
+    min: [Math.min(middle - DESK_WIDTH / 2, ...sides.map(([left]) => left - SLAB_OVERHANG)), bottom, back],
+    max: [
+      Math.max(middle + DESK_WIDTH / 2, ...sides.map(([, right]) => right + SLAB_OVERHANG)),
+      top,
+      Math.max(...views.map((view) => frontBelowStage(stage, view, front))),
+    ],
   };
+}
+
+/**
+ * Where the desk's back edge meets the stage's left and right sides in `view`,
+ * along x. The edge runs square to a camera that does not turn sideways, so
+ * its points are all as far away and it maps onto the stage evenly. The view
+ * is widest there, at the back, so a desk this wide fills it all the way down.
+ */
+function backEdgeSides(stage: Stage, view: CameraPose, top: number, back: number): [number, number] {
+  const middle = view.target[0];
+  const centre = project([middle, top, back], view, stage).x;
+  const perMetre = project([middle + 1, top, back], view, stage).x - centre;
+  return [middle - centre / perMetre, middle + (stage.width - centre) / perMetre];
 }
 
 /** `front`, or further forward if the desk's front edge would show above the stage's bottom. */
@@ -240,6 +271,11 @@ export function liftMetres(id: DeskObjectId, camera: CameraPose, stage: Stage): 
   return (PROBE_METRES * LIFT_PX) / pixelsPerProbe;
 }
 
+/** Where the laptop screen's glowing face is drawn: its corners on the stage, in turn round it. */
+export function screenPolygon(camera: CameraPose, stage: Stage): Projected[] {
+  return LAPTOP_SCREEN.corners.map(projector(camera, stage));
+}
+
 /** Where an object is drawn on the stage: the rectangle round its outline. */
 export function objectRect(id: DeskObjectId, camera: CameraPose, stage: Stage): Rect {
   return pointsRect(deskObject(id).outline, camera, stage);
@@ -248,4 +284,51 @@ export function objectRect(id: DeskObjectId, camera: CameraPose, stage: Stage): 
 /** Where a stop's link sits: over all its objects, and never smaller than a good target. */
 export function stopRect(stop: DeskStop, camera: CameraPose, stage: Stage): Rect {
   return hitRect(unionRect(stop.objects.map((id) => objectRect(id, camera, stage))));
+}
+
+/** How much of the free area beside an open panel a close-up fills with its stop, across or down. */
+export const CLOSE_UP_FILL = 0.7;
+/** The most a close-up enlarges a stop over the desk view. */
+export const CLOSE_UP_MAX_ZOOM = 2;
+/** The close-up's solver stops once its stop is centred and sized this closely, in pixels and shares. */
+const CLOSE_UP_SETTLED = 1e-9;
+
+const spanX = ({ left, right }: Rect): number => right - left;
+const spanY = ({ top, bottom }: Rect): number => bottom - top;
+
+/**
+ * The camera for a close-up of `stop` beside an open panel: the desk camera
+ * moved, never turned, until the stop's objects fill CLOSE_UP_FILL of the
+ * `free` area one way (or are drawn CLOSE_UP_MAX_ZOOM times their desk size)
+ * and sit in its middle.
+ */
+export function closeUpCamera(stop: DeskStop, desk: CameraPose, stage: Stage, free: Rect): CameraPose {
+  const points = stop.objects.flatMap((id) => deskObject(id).outline);
+  const centre = boxCentre(boundsOf(points));
+  const { forward, right, up, halfTan } = cameraAxes(desk);
+  const atDesk = pointsRect(points, desk, stage);
+  const depthOf = (eye: Vec3) => dot(sub(centre, eye), forward);
+  const looking = (eye: Vec3): CameraPose => ({ eye, target: add(eye, scale(forward, depthOf(eye))), fov: desk.fov });
+  let eye = desk.eye;
+  for (let step = 0; step < MAX_STEPS; step += 1) {
+    const drawn = pointsRect(points, looking(eye), stage);
+    // How many times too big the stop is drawn (1 when it is as big as it may be).
+    const tooBig = Math.max(
+      spanX(drawn) / (CLOSE_UP_FILL * spanX(free)),
+      spanY(drawn) / (CLOSE_UP_FILL * spanY(free)),
+      spanX(drawn) / (CLOSE_UP_MAX_ZOOM * spanX(atDesk)),
+      spanY(drawn) / (CLOSE_UP_MAX_ZOOM * spanY(atDesk)),
+    );
+    // How far, in pixels, the stop must move right and down to sit in the free area's middle.
+    const across = (free.left + free.right - drawn.left - drawn.right) / 2;
+    const down = (free.top + free.bottom - drawn.top - drawn.bottom) / 2;
+    const settled = [tooBig - 1, across, down].every((miss) => Math.abs(miss) < CLOSE_UP_SETTLED);
+    if (settled) break;
+    // Slide the camera the other way in its own plane, then along the line to the stop's centre,
+    // which keeps that centre where it is drawn while the stop grows or shrinks.
+    const metresPerPixel = (2 * halfTan * depthOf(eye)) / stage.height;
+    const slid = add(eye, add(scale(right, -across * metresPerPixel), scale(up, down * metresPerPixel)));
+    eye = sub(centre, scale(sub(centre, slid), tooBig));
+  }
+  return looking(eye);
 }

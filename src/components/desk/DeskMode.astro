@@ -10,8 +10,13 @@
  * one for the stage's shape, as posterKind() in src/lib/desk/poster.ts does
  * once desk-stops.ts can measure the stage. The stage is the window below
  * the top bar. Only that poster, in the active theme, is preloaded.
+ *
+ * On the desk, a panel's address (/#projects) opens that panel over the desk
+ * (src/scripts/desk-panels.ts), so it is held back here: the browser would
+ * otherwise scroll the page down to the section the panel is about to show.
  */
 import { DESK_MIN_WIDTH } from '../../lib/desk/capabilities';
+import { PANEL_IDS, PANEL_SECTIONS, panelLink } from '../../lib/desk/panels';
 import { POSTER_KINDS, POSTER_SWITCH_ASPECT, TOPBAR_REM, posterPath } from '../../lib/desk/poster';
 import { THEMES } from '../../lib/theme';
 import { withBase } from '../../lib/url';
@@ -22,11 +27,22 @@ const posters = Object.fromEntries(
     Object.fromEntries(THEMES.map((theme) => [theme, withBase(posterPath(kind, theme, 'avif'))])),
   ]),
 );
+
+/** Every address that opens a panel (panelLink): each panel's own, and its sections'. */
+const panelHashes = [...new Set([...PANEL_IDS, ...Object.values(PANEL_SECTIONS).flat()])]
+  .map((id) => `#${id}`)
+  .filter((hash) => panelLink(hash) !== null);
 ---
 
 <script
   is:inline
-  define:vars={{ minWidth: DESK_MIN_WIDTH, switchAspect: POSTER_SWITCH_ASPECT, topbarRem: TOPBAR_REM, posters }}
+  define:vars={{
+    minWidth: DESK_MIN_WIDTH,
+    switchAspect: POSTER_SWITCH_ASPECT,
+    topbarRem: TOPBAR_REM,
+    posters,
+    panelHashes,
+  }}
 >
   const root = document.documentElement;
   const saveData = navigator.connection?.saveData === true;
@@ -34,6 +50,10 @@ const posters = Object.fromEntries(
   const webgl2 = 'WebGL2RenderingContext' in window;
   const mode = saveData || reducedData ? 'off' : innerWidth < minWidth ? 'poster' : webgl2 ? 'desk' : 'off';
   root.dataset.deskMode = mode;
+  if (mode === 'desk' && panelHashes.includes(location.hash)) {
+    root.dataset.deskOpen = location.hash.slice(1);
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
   if (mode !== 'off') {
     const remPx = parseFloat(getComputedStyle(root).fontSize);
     // The stage is as wide as the page, which loses a classic scrollbar once

@@ -1,6 +1,16 @@
 ---
 /** Small hand-picked line icons. Decorative: always paired with words. */
-export type IconName = 'email' | 'linkedin' | 'github' | 'codeforces' | 'lamp' | 'download' | 'tick' | 'alert';
+export type IconName =
+  | 'email'
+  | 'linkedin'
+  | 'github'
+  | 'codeforces'
+  | 'lamp'
+  | 'download'
+  | 'external'
+  | 'close'
+  | 'tick'
+  | 'alert';
 
 interface Props {
   name: IconName;
@@ -57,6 +67,13 @@ const { name, size = 20 } = Astro.props;
       <path d="M5 19.5h14" />
     </>
   )}
+  {name === 'external' && (
+    <>
+      <path d="M14 4h6v6M20 4l-8.5 8.5" />
+      <path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" />
+    </>
+  )}
+  {name === 'close' && <path d="m6.5 6.5 11 11m0-11-11 11" />}
   {name === 'tick' && <path class="tick-path" d="m5 12.5 4.5 4.5L19 7.5" pathLength="1" />}
   {name === 'alert' && (
     <>

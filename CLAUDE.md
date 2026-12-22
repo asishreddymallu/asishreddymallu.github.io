@@ -8,7 +8,7 @@ The full design system is in `DESIGN.md`. Read it before any UI work and follow 
 ## Stack (target)
 - **Astro + TypeScript** for pages, the `/quick` view and case-study pages (Markdown content collections).
 - **React island** for the 3D desk: **React Three Fiber + drei**, loaded lazily (`client:visible`) after a static poster.
-- **GSAP** (+ ScrollTrigger) for camera moves and timelines; **Lenis** for smooth scroll on Quick view and case studies.
+- **Camera moves are a hand-written tween** (`src/lib/desk/flight.ts`, stepped by the scene's own frames), no GSAP; panels grow and shrink with the Web Animations API. **Lenis** for smooth scroll on Quick view and case studies.
 - Hosting: GitHub Pages via the official Astro Action. Repo to be renamed `asishreddymallu.github.io`.
 - The old vanilla site (index.html, script.js, style.css, the 180-frame ezgif sequence) is replaced, not extended.
 

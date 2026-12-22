@@ -4,6 +4,8 @@
  * Axes match three.js: x right, y up from the desk top, z toward the viewer.
  */
 export type Vec3 = readonly [x: number, y: number, z: number];
+/** A point in a plane: on an outline, or [radius, height] on a lathe's profile. */
+export type Vec2 = readonly [x: number, y: number];
 
 /** An axis-aligned box, in metres. */
 export interface Box {

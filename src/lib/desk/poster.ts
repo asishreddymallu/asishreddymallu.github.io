@@ -14,7 +14,7 @@
  * wall, the page's own colour.
  */
 import type { Theme } from '../theme.ts';
-import { deskCamera, projector, type CameraPose, type Stage } from './framing.ts';
+import { deskCamera, PORTRAIT_STAGE_HEIGHT_RATIO, projector, type CameraPose, type Stage } from './framing.ts';
 import { DESK_OBJECTS } from './layout.ts';
 
 export const POSTER_KINDS = ['desk', 'phone'] as const;
@@ -177,8 +177,8 @@ export const PHONE_POSTER_COVER: PosterPlacement = {
   position: cutAtTop('phone'),
 };
 
-/** An upright tablet's stage: the shape the phone poster's placement on the desk is fitted to. */
-const UPRIGHT_TABLET_STAGE: Stage = { width: 768, height: 948 };
+/** An upright tablet's stage, held to its height ratio: the shape the phone poster's placement on the desk is fitted to. */
+const UPRIGHT_TABLET_STAGE: Stage = { width: 768, height: Math.round(768 * PORTRAIT_STAGE_HEIGHT_RATIO) };
 
 /** posterFit on `stage` as background-size and background-position, which scale with any stage. */
 function placementFor(kind: PosterKind, stage: Stage): PosterPlacement {

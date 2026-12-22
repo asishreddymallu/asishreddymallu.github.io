@@ -129,6 +129,23 @@ export function shade(hex: string, { lightness = 0, chroma = 1 }: ShadeChange): 
   return toHex(fitSrgb({ l: Math.min(1, Math.max(0, l + lightness)), c: c * chroma, h }));
 }
 
+/** `hex` glowing `factor` times as brightly, in linear light as a lit screen does, up to white; as `#RRGGBB`. */
+export function glow(hex: string, factor: number): string {
+  return toHex(parseHex(hex).map((c) => toLinear(c) * factor) as unknown as Rgb);
+}
+
+/** WCAG's relative luminance of a `#RRGGBB` colour, from 0 (black) to 1 (white). */
+function luminance(hex: string): number {
+  const [r, g, b] = parseHex(hex).map(toLinear) as unknown as Rgb;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG's contrast ratio between two `#RRGGBB` colours, from 1 to 21. */
+export function contrast(a: string, b: string): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+}
+
 /** A desk material: which token it comes from, and how it is shaded. */
 export interface MaterialRecipe extends ShadeChange {
   readonly token: PaletteToken;

@@ -5,7 +5,7 @@ Visitors explore by clicking objects or by following a short guided tour. Recrui
 all of it with **Quick view**, a plain fast page.
 
 The concept is about the person, not about any one project. New projects never need a redesign:
-each one becomes a new window on the laptop and a new sticker on its lid.
+each one becomes a new window on the laptop's screen, with its sticker chip.
 
 ---
 
@@ -13,7 +13,7 @@ each one becomes a new window on the laptop and a new sticker on its lid.
 
 | Object on the desk | Opens | Notes |
 | --- | --- | --- |
-| **Laptop** | Projects | Each project is a window/tab on the screen + a sticker on the lid. Added from `src/content/projects/*.md`, so a new file = a new window + sticker. Clicking a window opens its case-study page. |
+| **Laptop** | Projects | Each project is a window on the screen: a paper card with its sticker chip (label and accent from its `sticker` frontmatter), its title and year and a one-line summary, or the chip and title alone where more would not stay legible. The title is the project's `windowTitle` frontmatter if it has one, else its `title` less any parenthetical at its end ("MailTrace (team VERTEX)" shows as "MailTrace"), and no title is cut on a screen from 1024 by 768 up. Added from `src/content/projects/*.md`, so a new file = a new window. Clicking a window opens its case-study page. |
 | **Notebook** | Skills | Opens with a page-turn. Skills are grouped by what proves them ("C++ → Codeforces, DSA lab"), never self-rated bars. |
 | **Trophy shelf** | Achievements | JEE Advanced 2025 AIR 673, JEE Main 2025 AIR 1233, Handball Nationals (Class X), hackathons (SIH – VERTEX, KLA Image Restoration, IICPC). New wins = new trophy. |
 | **Wall calendar** | Experience timeline | Scroll timeline; the page tears/flips per entry. |
@@ -87,11 +87,12 @@ Recompose, don't shrink. On phones (< 768 px):
 - The desk becomes a **vertical shelf** of objects you swipe through (one object fills the frame).
 - Device tilt adds a slight parallax (only after permission; falls back to touch drag).
 - Quick view is the default on very slow connections (`navigator.connection.saveData`).
+Upright tablets (768 px and wider) keep the live desk, with its stage no taller than 0.86 of its width (`PORTRAIT_STAGE_HEIGHT_RATIO`): the desk fills the width, so more height only adds blank wall above it and empty desk below, and this keeps both to a quarter of the stage. The page's next section shows under the desk. Landscape stages still fill the screen below the top bar.
 
 ## 7. Performance and accessibility budgets
 
 - Lighthouse ≥ 95 for performance and accessibility on the Quick view; ≥ 92 performance on the 3D view (desktop, 3 consecutive runs at full CPU speed and 3 on a CPU twice as slow).
 - Initial load ≤ 1.5 MB. The 3D scene lazy-loads after a static poster image of the desk is shown.
-- Models: stylised low-poly, glTF with meshopt/Draco compression, baked lighting where possible.
+- Models: stylised low-poly, built in code from three.js geometry (bevelled boxes, lathes and extrusions), merged into one mesh per object and material; about 5,000 triangles for the whole desk, and no model files to download.
 - Every object is reachable by keyboard (Tab order follows the tour), has an accessible name, and its panel is a proper dialog.
 - `prefers-reduced-motion`: no camera flights (cut instead), no idle motion.

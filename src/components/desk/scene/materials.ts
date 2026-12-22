@@ -3,7 +3,7 @@
  * Colours come from src/lib/desk/palette.ts; here is only how each surface
  * takes the light.
  */
-import { DoubleSide, FrontSide, MeshStandardMaterial } from 'three';
+import { MeshStandardMaterial } from 'three';
 import { DESK_OBJECTS } from '../../../lib/desk/layout';
 import { DESK_MATERIALS, deskColour, type DeskMaterial } from '../../../lib/desk/palette';
 import type { Theme } from '../../../lib/theme';
@@ -28,20 +28,10 @@ const ROUGHNESS: Partial<Record<DeskMaterial, number>> = {
 };
 const MATT = 0.85;
 
-/** Materials of open shapes, the lamp's shade and the bin, which show their insides. */
-const SEEN_INSIDE: ReadonlySet<DeskMaterial> = new Set(
-  DESK_OBJECTS.flatMap(({ parts }) => parts)
-    .filter(({ shape }) => shape.kind === 'cylinder' && shape.open === true)
-    .map(({ material }) => material),
-);
-
+/** Every shape is closed (hollow ones, the lamp's shade and the bin, have walls), so one side is enough. */
 export function createMaterials(): DeskMaterials {
   const entries = NAMES.map((name) => {
-    const material = new MeshStandardMaterial({
-      roughness: ROUGHNESS[name] ?? MATT,
-      metalness: 0,
-      side: SEEN_INSIDE.has(name) ? DoubleSide : FrontSide,
-    });
+    const material = new MeshStandardMaterial({ roughness: ROUGHNESS[name] ?? MATT, metalness: 0 });
     return [name, material] as const;
   });
   return Object.fromEntries(entries) as Record<DeskMaterial, MeshStandardMaterial>;
@@ -60,13 +50,20 @@ const GLOWING: ReadonlySet<DeskMaterial> = new Set(
  */
 const SELF_LIT: ReadonlySet<DeskMaterial> = new Set<DeskMaterial>(['laptopScreen']);
 const UNLIT = '#000000';
+/**
+ * The screen's colours are drawn on it, the project windows on its teal
+ * (ScreenWindows.tsx): it glows white through that drawing, so what is drawn
+ * is what shows.
+ */
+const DRAWN: ReadonlySet<DeskMaterial> = new Set<DeskMaterial>(['laptopScreen']);
+const WHITE = '#FFFFFF';
 
-/** Colours for the theme. How brightly the glowing parts glow is up to Lights.tsx. */
+/** Colours for the theme. How brightly the bulb glows is up to Lights.tsx. */
 export function paintMaterials(materials: DeskMaterials, theme: Theme): void {
   for (const name of NAMES) {
     const colour = deskColour(theme, name);
     materials[name].color.set(SELF_LIT.has(name) ? UNLIT : colour);
-    if (GLOWING.has(name)) materials[name].emissive.set(colour);
+    if (GLOWING.has(name)) materials[name].emissive.set(DRAWN.has(name) ? WHITE : colour);
   }
 }
 

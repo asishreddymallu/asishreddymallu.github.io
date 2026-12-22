@@ -2,7 +2,8 @@
  * The desk scene: the camera framed for the stage (src/lib/desk/framing.ts),
  * flown to an object's close-up while its panel is open (src/lib/desk/flight.ts),
  * the lights for the theme, the desk top, every object from
- * src/lib/desk/layout.ts, their contact shadows and the cursor's glow.
+ * src/lib/desk/layout.ts with a window per project on the laptop screen
+ * (ScreenWindows.tsx), their contact shadows and the cursor's glow.
  */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
@@ -17,11 +18,12 @@ import {
   stepFlight,
   type Flight,
 } from '../../../lib/desk/flight';
-import { deskCamera, deskSlab, liftMetres, type CameraPose, type Stage } from '../../../lib/desk/framing';
+import { deskCamera, deskSlab, liftMetres, pointsRect, type CameraPose, type Stage } from '../../../lib/desk/framing';
 import { boxCentre, type Box } from '../../../lib/desk/geometry';
-import { DESK_OBJECTS, DESK_STOPS, type DeskObjectId } from '../../../lib/desk/layout';
+import { DESK_OBJECTS, DESK_STOPS, LAPTOP_SCREEN, type DeskObjectId } from '../../../lib/desk/layout';
 import { deskLightColour, PALETTE } from '../../../lib/desk/palette';
 import { PANEL_IDS, panelCamera, stopOf } from '../../../lib/desk/panels';
+import type { ProjectWindow } from '../../../lib/desk/windows';
 import type { Theme } from '../../../lib/theme';
 import { CursorGlow } from './CursorGlow';
 import { DeskModel } from './DeskModel';
@@ -29,6 +31,8 @@ import { DeskShadow } from './DeskShadow';
 import type { DeskInputStore } from './input';
 import { Lights } from './Lights';
 import { createMaterials, disposeMaterials, paintMaterials, type DeskMaterials } from './materials';
+import { ScreenWindows } from './ScreenWindows';
+import type { DeskMeshes, MaterialMesh } from './shapes';
 import { tuple } from './units';
 
 /** How strong the contact shadows are in each theme. */
@@ -134,9 +138,23 @@ interface DeskProps {
   /** The stop whose panel is open, by its index in DESK_STOPS, or null. */
   readonly panel: number | null;
   readonly input: DeskInputStore;
+  /** The published projects, a window each on the laptop screen. */
+  readonly windows: readonly ProjectWindow[];
+  /** Every object's meshes, built before the scene. */
+  readonly meshes: DeskMeshes;
 }
 
-export function Desk({ stage, theme, reducedMotion, panel, input }: DeskProps) {
+/** `id`'s meshes: every object's are built before the scene is. */
+function piecesOf(meshes: DeskMeshes, id: DeskObjectId): readonly MaterialMesh[] {
+  const pieces = meshes.get(id);
+  if (!pieces) throw new Error(`The desk's ${id} has no meshes.`);
+  return pieces;
+}
+
+/** The Projects panel's stop, by its index in DESK_STOPS: its close-up decides how much each window shows. */
+const PROJECTS_STOP = DESK_STOPS.indexOf(stopOf('projects'));
+
+export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshes }: DeskProps) {
   const { width, height } = stage;
   const size = useMemo(() => ({ width, height }), [width, height]);
   const camera = useMemo(() => deskCamera(size), [size]);
@@ -154,6 +172,12 @@ export function Desk({ stage, theme, reducedMotion, panel, input }: DeskProps) {
   // The desk top runs out of every view the camera flies to; the shadows fall only on the desk the objects stand on.
   const slab = useMemo(() => deskSlab(size, camera, [...closeUps.values()]), [size, camera, closeUps]);
   const shadowSlab = useMemo(() => deskSlab(size, camera), [size, camera]);
+  /** How tall the laptop screen is drawn in the Projects close-up, in CSS pixels. */
+  const screenPx = useMemo(() => {
+    const closeUp = closeUps.get(PROJECTS_STOP) ?? camera;
+    const { top, bottom } = pointsRect(LAPTOP_SCREEN.corners, closeUp, size);
+    return bottom - top;
+  }, [closeUps, camera, size]);
   const materials = useMemo(createMaterials, []);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => () => disposeMaterials(materials), [materials]);
@@ -171,11 +195,13 @@ export function Desk({ stage, theme, reducedMotion, panel, input }: DeskProps) {
         reducedMotion={reducedMotion}
       />
       <Lights theme={theme} materials={materials} />
+      <ScreenWindows windows={windows} theme={theme} screenPx={screenPx} material={materials.laptopScreen} />
       <DeskTop slab={slab} materials={materials} />
       {DESK_OBJECTS.map((object) => (
         <DeskModel
           key={object.id}
           object={object}
+          pieces={piecesOf(meshes, object.id)}
           materials={materials}
           lift={liftMetres(object.id, camera, size)}
           stops={STOPS_OF.get(object.id) ?? NO_STOPS}

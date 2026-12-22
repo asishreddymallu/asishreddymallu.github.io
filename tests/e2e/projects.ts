@@ -5,13 +5,18 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import type { WindowAccent } from '../../src/lib/desk/windows';
 
 export const ORIGIN = 'https://asishreddymallu.github.io';
 
 export interface ProjectFixture {
   id: string;
   title: string;
+  /** The shorter title its laptop window shows, if the project asks for one. */
+  windowTitle?: string;
   summary: string;
+  year: number;
+  sticker: { label: string; accent: WindowAccent };
   headline?: string;
   order: number;
   team?: boolean;

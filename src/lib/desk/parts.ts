@@ -3,18 +3,39 @@
  * and the framing measures them, so what the camera fits and the link layer
  * covers is what is drawn. Metres and degrees; frames as in geometry.ts.
  */
-import { add, rotateEuler, rotateY, type Vec3 } from './geometry.ts';
+import { add, rotateEuler, rotateY, type Vec2, type Vec3 } from './geometry.ts';
 import type { DeskMaterial } from './palette.ts';
 
 export type Shape =
-  | { readonly kind: 'box'; readonly size: Vec3 }
+  | {
+      readonly kind: 'box';
+      readonly size: Vec3;
+      /** Every edge cut back this far at 45°, so it catches the light: drawn inside the box. */
+      readonly bevel?: number;
+    }
+  | {
+      /** A profile spun round the part's vertical axis: a cup, a bin, a lamp's base (mesh.ts). */
+      readonly kind: 'lathe';
+      /** [radius, height] points; height 0 is the part's origin. */
+      readonly profile: readonly Vec2[];
+      /** Steps round the axis. */
+      readonly segments: number;
+    }
+  | {
+      /** An outline in the x-y plane pushed along z, centred on the part's origin: a bat's blade, a phone. */
+      readonly kind: 'extrusion';
+      readonly outline: readonly Vec2[];
+      readonly depth: number;
+      /** Its front and back edges cut back this far at 45°: drawn inside the outline. */
+      readonly chamfer?: number;
+    }
   | {
       readonly kind: 'cylinder';
       readonly radiusTop: number;
       readonly radiusBottom: number;
       readonly height: number;
-      /** No end caps, seen from inside too: the lamp's shade, the bin. */
-      readonly open?: boolean;
+      /** Steps round its axis; CYLINDER_SEGMENTS when left out. */
+      readonly segments?: number;
     }
   | {
       readonly kind: 'sphere';
@@ -30,7 +51,7 @@ export type Glow = 'screen' | 'bulb';
 
 export interface Part {
   readonly shape: Shape;
-  /** The shape's centre in its object's frame. */
+  /** The shape's origin in its object's frame: its centre, or a lathe's axis at height 0. */
   readonly at: Vec3;
   /** Degrees about x, y and z, applied as three.js applies `rotation` (order XYZ). */
   readonly turn: Vec3;
@@ -58,34 +79,76 @@ export function crumpleScale(direction: Vec3): number {
   return 1 - CRUMPLE_DEPTH * (((hash ^ (hash >>> 15)) >>> 0) / 2 ** 32);
 }
 
-/** Points around each end of a cylinder; a multiple of 4, so upright ones measure exactly. */
-const RIM_POINTS = 48;
 /** Points spread over a sphere; its outline is measured within 1% of the radius. */
 const SPHERE_POINTS = 200;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
-export function box(material: DeskMaterial, size: Vec3, at: Vec3, turn: Vec3 = NO_TURN, glow?: Glow): Part {
-  const shape: Shape = { kind: 'box', size };
+/**
+ * Steps round a cylinder's or lathe's axis unless it says otherwise: smooth
+ * at the sizes the desk is drawn. Round shapes are measured at the corners
+ * they are drawn with, so the framing fits exactly what is drawn; with a
+ * multiple of 4, an upright one measures its full radius across and deep.
+ */
+export const CYLINDER_SEGMENTS = 32;
+export const LATHE_SEGMENTS = 20;
+
+interface Placing {
+  /** Degrees about x, y and z; none when left out. */
+  readonly turn?: Vec3;
+  readonly glow?: Glow;
+}
+
+function part(shape: Shape, material: DeskMaterial, at: Vec3, { turn = NO_TURN, glow }: Placing): Part {
   return glow === undefined ? { shape, at, turn, material } : { shape, at, turn, material, glow };
 }
 
-export function cylinder(material: DeskMaterial, shape: CylinderShape, at: Vec3, turn: Vec3 = NO_TURN): Part {
-  return { shape: { kind: 'cylinder', ...shape }, at, turn, material };
+export function box(
+  material: DeskMaterial,
+  size: Vec3,
+  at: Vec3,
+  { bevel, ...placing }: Placing & { readonly bevel?: number } = {},
+): Part {
+  return part(bevel === undefined ? { kind: 'box', size } : { kind: 'box', size, bevel }, material, at, placing);
+}
+
+export function cylinder(material: DeskMaterial, shape: CylinderShape, at: Vec3, placing: Placing = {}): Part {
+  return part({ kind: 'cylinder', ...shape }, material, at, placing);
 }
 
 export function sphere(
   material: DeskMaterial,
   radius: number,
   at: Vec3,
-  { turn = NO_TURN, crumpled = false, glow }: { turn?: Vec3; crumpled?: boolean; glow?: Glow } = {},
+  { crumpled = false, ...placing }: Placing & { readonly crumpled?: boolean } = {},
 ): Part {
-  const shape: Shape = crumpled ? { kind: 'sphere', radius, crumpled } : { kind: 'sphere', radius };
-  return glow === undefined ? { shape, at, turn, material } : { shape, at, turn, material, glow };
+  return part(crumpled ? { kind: 'sphere', radius, crumpled } : { kind: 'sphere', radius }, material, at, placing);
 }
 
-function rim(radius: number, y: number): Vec3[] {
-  return Array.from({ length: RIM_POINTS }, (_, i): Vec3 => {
-    const angle = (2 * Math.PI * i) / RIM_POINTS;
+export function lathe(
+  material: DeskMaterial,
+  profile: readonly Vec2[],
+  at: Vec3,
+  { segments = LATHE_SEGMENTS, ...placing }: Placing & { readonly segments?: number } = {},
+): Part {
+  return part({ kind: 'lathe', profile, segments }, material, at, placing);
+}
+
+export function extrusion(
+  material: DeskMaterial,
+  outline: readonly Vec2[],
+  depth: number,
+  at: Vec3,
+  { chamfer, ...placing }: Placing & { readonly chamfer?: number } = {},
+): Part {
+  const shape: Shape =
+    chamfer === undefined ? { kind: 'extrusion', outline, depth } : { kind: 'extrusion', outline, depth, chamfer };
+  return part(shape, material, at, placing);
+}
+
+/** `count` points round a circle of `radius` at height `y`, starting on +x: where a lathe or cylinder has its corners. */
+function rim(radius: number, y: number, count: number): Vec3[] {
+  return Array.from({ length: count }, (_, i): Vec3 => {
+    const angle = (2 * Math.PI * i) / count;
     return [radius * Math.cos(angle), y, radius * Math.sin(angle)];
   });
 }
@@ -116,10 +179,18 @@ function shapePoints(shape: Shape): Vec3[] {
       const [x, y, z] = [shape.size[0] / 2, shape.size[1] / 2, shape.size[2] / 2];
       return [-x, x].flatMap((px) => [-y, y].flatMap((py) => [-z, z].map((pz): Vec3 => [px, py, pz])));
     }
-    case 'cylinder':
-      return [...rim(shape.radiusTop, shape.height / 2), ...rim(shape.radiusBottom, -shape.height / 2)];
+    case 'cylinder': {
+      const count = shape.segments ?? CYLINDER_SEGMENTS;
+      return [...rim(shape.radiusTop, shape.height / 2, count), ...rim(shape.radiusBottom, -shape.height / 2, count)];
+    }
     case 'sphere':
       return spherePoints(shape.radius);
+    case 'lathe':
+      return shape.profile.flatMap(([radius, height]) =>
+        radius > 0 ? rim(radius, height, shape.segments) : [[0, height, 0] as Vec3],
+      );
+    case 'extrusion':
+      return [-shape.depth / 2, shape.depth / 2].flatMap((z) => shape.outline.map(([x, y]): Vec3 => [x, y, z]));
   }
 }
 

@@ -8,7 +8,7 @@ import {
   skillSchema,
 } from './lib/schemas';
 
-/** One Markdown file = one laptop window + one lid sticker + one case study. */
+/** One Markdown file = one laptop window (with its sticker chip) + one case study. */
 const projects = defineCollection({
   loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/projects' }),
   schema: ({ image }) => createProjectSchema(image),

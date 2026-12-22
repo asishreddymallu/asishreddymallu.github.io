@@ -45,9 +45,11 @@ const WIDE: readonly Stage[] = [
   { width: 1280, height: 644 },
   { width: 2400, height: 1000 },
 ];
-/** Every screen shape the desk supports, from a portrait tablet to 2.4:1. */
+/** Every screen shape the desk supports, from a portrait tablet (stages as tall as the screen, and the ones upright tablets get) to 2.4:1. */
 const STAGES: readonly Stage[] = [
   ...WIDE,
+  { width: 768, height: 660 },
+  { width: 1024, height: 881 },
   { width: 768, height: 948 },
   { width: 800, height: 1066 },
   { width: 1024, height: 692 },

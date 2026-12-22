@@ -29,17 +29,23 @@ import {
   MeshBasicMaterial,
   PointLight,
   SpotLight,
+  Texture,
+  type Object3D,
   type WebGLRenderer,
 } from 'three';
 import type { Stage } from '../../../lib/desk/framing';
 import { checkPrograms, gpuCaughtUp, nextTask } from '../../../lib/desk/gpu';
+import { DESK_OBJECTS, type DeskObjectId } from '../../../lib/desk/layout';
 import { FOV_DEGREES } from '../../../lib/desk/view';
+import { parseWindows, type ProjectWindow } from '../../../lib/desk/windows';
 import { parseTheme, type Theme } from '../../../lib/theme';
 import { DESK_HOVER_EVENT, readHover, type DeskHover } from '../../../scripts/desk-hover';
 import { DESK_PANEL_EVENT, readPanel } from '../../../scripts/desk-panel-event';
 import { DESK_SIZE_EVENT, stageSize } from '../../../scripts/desk-stops';
 import { Desk } from './Desk';
 import { createDeskInput, type DeskInputStore } from './input';
+import { screenFontsReady } from './ScreenWindows';
+import { objectMeshes, type DeskMeshes, type MaterialMesh } from './shapes';
 
 extend({ DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, PointLight, SpotLight });
 
@@ -87,6 +93,23 @@ function sameSize(a: Stage, b: Stage): boolean {
 
 function pageTheme(): Theme {
   return parseTheme(document.documentElement.dataset['theme']) ?? 'light';
+}
+
+/** The published projects the page lists on the stage (DeskStage.astro), for the laptop screen's windows. */
+function stageWindows(stage: HTMLElement): ProjectWindow[] {
+  const listed = stage.dataset['deskProjects'];
+  if (listed === undefined) throw new Error('The desk stage lists no projects for the laptop screen.');
+  return parseWindows(JSON.parse(listed));
+}
+
+/** Every desk object's meshes, each object's built in a task of its own: together they take too long for one. */
+async function buildDeskMeshes(): Promise<DeskMeshes> {
+  const meshes: [DeskObjectId, readonly MaterialMesh[]][] = [];
+  for (const { id, parts } of DESK_OBJECTS) {
+    await nextTask();
+    meshes.push([id, objectMeshes(parts)]);
+  }
+  return new Map(meshes);
 }
 
 /** Where the pointer is on the stage. Only a pointer hover moves the glow, so only then is a frame drawn. */
@@ -157,6 +180,18 @@ function frameDrawn(): Promise<void> {
   });
 }
 
+/** Every texture the scene's materials use. */
+function sceneTextures(scene: Object3D): Texture[] {
+  const found = new Set<Texture>();
+  scene.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    for (const material of [object.material].flat()) {
+      for (const value of Object.values(material as object)) if (value instanceof Texture) found.add(value);
+    }
+  });
+  return [...found];
+}
+
 /**
  * Draws the first frame without the page ever waiting for the GPU. Every
  * shader is compiled and checked first, and the frame is drawn only once the
@@ -179,6 +214,10 @@ async function drawFirstFrame(
   await Promise.race([gl.compileAsync(scene, camera), contextLost(canvas)]);
   await gpuCaughtUp(context);
   await checkPrograms(gl.info.programs ?? []);
+  // The textures (the laptop screen's windows) go to the GPU in a task of their own, not in the first frame's.
+  await nextTask();
+  for (const texture of sceneTextures(scene)) gl.initTexture(texture);
+  await gpuCaughtUp(context);
   const drawn = frameDrawn();
   await draw();
   await drawn;
@@ -187,10 +226,13 @@ async function drawFirstFrame(
 
 /** Resolves once the first frame is drawn, ready to be shown. */
 export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): Promise<void> {
-  // The 3D code was just evaluated; the renderer is made in a task of its own, the scene in the next.
+  // The 3D code was just evaluated; the renderer is made in a task of its own, then the meshes and the scene.
   await nextTask();
   const size = stageSize(stage);
   if (!size) throw new Error('The desk stage has no size to draw at.');
+  const windows = stageWindows(stage);
+  // The laptop screen's windows are drawn as the scene is built, in the site's fonts.
+  const fonts = screenFontsReady();
   const root = createRoot(canvas);
   // Nothing is drawn before the first frame, and that frame shows every change made meanwhile.
   let frameloop: Frameloop = 'never';
@@ -198,6 +240,8 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
     if (frameloop === 'demand') invalidate();
   };
   await root.configure(configuration(size, frameloop));
+  // The objects' meshes are built while the fonts load, and the scene from them in a task of its own.
+  const [meshes] = await Promise.all([buildDeskMeshes(), fonts]);
   await nextTask();
   const motion = matchMedia(REDUCED_MOTION);
   const input = createDeskInput(requestFrame, { hover: readHover(stage) });
@@ -211,6 +255,8 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
         reducedMotion={view.reducedMotion}
         panel={view.panel}
         input={input}
+        windows={windows}
+        meshes={meshes}
       />,
     );
   // R3F builds the scene for its first render at once, before render returns.

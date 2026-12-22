@@ -65,6 +65,16 @@ export interface Projected {
  */
 export const SAFE_AREA = { left: 0.04, right: 0.96, top: 0.24, bottom: 0.95 } as const;
 
+/**
+ * How tall the stage may be held upright, as a share of its width. The desk
+ * fills the stage's width, so a taller stage (a 768 by 1024 tablet's is 948
+ * tall) only adds blank wall above the desk and empty desk below it. At this
+ * share they come to under a quarter of the stage on any upright screen, the
+ * hero still fits the band above the objects, and the landscape stage, which
+ * the screen's height decides, is as it was. DeskStage.astro sets it.
+ */
+export const PORTRAIT_STAGE_HEIGHT_RATIO = 0.86;
+
 /** Smallest hit area each way, in CSS pixels (CLAUDE.md: big targets). */
 export const MIN_HIT_PX = 44;
 

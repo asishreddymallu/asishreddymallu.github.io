@@ -43,6 +43,19 @@ describe('project schema', () => {
     expect(issues({ ...publicProject, repo: undefined, demo: 'https://example.com' })).toEqual([]);
   });
 
+  it('keeps the shorter title a project asks its laptop window to show', () => {
+    const project = projectSchema.parse({ ...publicProject, title: 'Atlas Simulator', windowTitle: 'Atlas' });
+    expect(project.windowTitle).toBe('Atlas');
+  });
+
+  it('does not need a window title', () => {
+    expect(projectSchema.parse(publicProject).windowTitle).toBeUndefined();
+  });
+
+  it('rejects a blank window title', () => {
+    expect(issues({ ...publicProject, windowTitle: '   ' }).length).toBeGreaterThan(0);
+  });
+
   it('rejects a public project with neither repo nor demo', () => {
     expect(issues({ ...publicProject, repo: undefined })).toContain(
       'A public project needs a repo or a demo link.',

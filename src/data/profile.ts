@@ -25,7 +25,7 @@ export interface Profile {
 
 export const profile: Profile = {
   name: 'Asish Reddy Mallu',
-  role: 'B.Tech Computer Science, IIT Hyderabad, class of 2029',
+  role: 'B.Tech Computer Science, IIT Hyderabad ’29',
   location: 'Hyderabad, IN',
   heroWords: ['builds software', 'solves problems', 'competes on Codeforces'],
   heroSentence: 'Asish Reddy Mallu builds software, solves problems and competes on Codeforces.',

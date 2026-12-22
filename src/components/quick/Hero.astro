@@ -19,7 +19,9 @@ const cycle = profile.heroWords.length * SECONDS_PER_WORD;
 ---
 
 <section class:list={['hero', 'container', { 'on-desk': onDesk }]} aria-labelledby="hero-name">
-  <p class="mono kicker">{profile.location}</p>
+  <p class="mono eyebrow">
+    <span>{profile.location}&nbsp;<span aria-hidden="true">·</span></span>{' '}<span>{profile.role}</span>
+  </p>
   <h1 id="hero-name">
     <span class="mask"><span class="rise">{profile.name}</span></span>
   </h1>
@@ -34,8 +36,6 @@ const cycle = profile.heroWords.length * SECONDS_PER_WORD;
       }
     </span>
   </p>
-
-  <p class="role">{profile.role}</p>
 
   <div class="actions">
     <a class="cta" href={withBase(profile.resume.href)}>
@@ -53,9 +53,13 @@ const cycle = profile.heroWords.length * SECONDS_PER_WORD;
     padding-block: var(--space-8) var(--space-9);
   }
 
-  .kicker,
-  .role {
+  .eyebrow {
     color: var(--muted);
+  }
+
+  /* A narrow screen breaks the line after the dot, not inside the degree. */
+  .eyebrow > span {
+    display: inline-block;
   }
 
   h1 {
@@ -170,58 +174,37 @@ const cycle = profile.heroWords.length * SECONDS_PER_WORD;
 
   /*
    * In the band above the live desk (the top 24% of the stage, kept clear of
-   * objects): name, line and role stacked tight, the actions beside them
-   * where there is room. Same content as the Quick view, laid out smaller.
+   * objects; SAFE_AREA in src/lib/desk/framing.ts): the same stack as the
+   * Quick view, in one column, set tight. Besides the name it is about 105 px
+   * tall, and the name's box is 1.1 times its size, so the name grows with
+   * the band's height (24svh less the top bar), between DESIGN.md's smallest
+   * display size and 4rem, and the stack ends a few pixels above the band.
    */
   :global(html[data-desk-mode='desk']) .on-desk {
-    grid-template-areas: 'kicker' 'name' 'line' 'role' 'actions';
-    gap: var(--space-1);
-    padding-block: var(--space-4) 0;
+    gap: 0;
+    padding-block: var(--space-2) 0;
   }
 
-  :global(html[data-desk-mode='desk']) .on-desk .kicker {
-    grid-area: kicker;
+  :global(html[data-desk-mode='desk']) .on-desk .eyebrow {
+    margin-block-end: var(--space-1);
+    line-height: 1.25;
   }
 
   :global(html[data-desk-mode='desk']) .on-desk h1 {
-    grid-area: name;
-    font-size: clamp(2rem, 3.6vw, 3.5rem);
+    font-size: clamp(2.5rem, 21.5svh - 7.25rem, 4rem);
   }
 
   :global(html[data-desk-mode='desk']) .on-desk .line {
-    grid-area: line;
     font-size: 1.25rem;
   }
 
-  :global(html[data-desk-mode='desk']) .on-desk .role {
-    grid-area: role;
-  }
-
   :global(html[data-desk-mode='desk']) .on-desk .actions {
-    grid-area: actions;
     margin-top: var(--space-2);
   }
 
   :global(html[data-desk-mode='desk']) .on-desk .cta {
     min-height: 44px;
     padding-block: var(--space-2);
-  }
-
-  @media (width >= 1024px) {
-    :global(html[data-desk-mode='desk']) .on-desk {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        'kicker .'
-        'name role'
-        'line actions';
-      align-items: end;
-      column-gap: var(--space-6);
-      padding-block-start: var(--space-5);
-    }
-
-    :global(html[data-desk-mode='desk']) .on-desk .actions {
-      margin-top: 0;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {

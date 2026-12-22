@@ -50,13 +50,20 @@ const GLOWING: ReadonlySet<DeskMaterial> = new Set(
  */
 const SELF_LIT: ReadonlySet<DeskMaterial> = new Set<DeskMaterial>(['laptopScreen']);
 const UNLIT = '#000000';
+/**
+ * The screen's colours are drawn on it, the project windows on its teal
+ * (ScreenWindows.tsx): it glows white through that drawing, so what is drawn
+ * is what shows.
+ */
+const DRAWN: ReadonlySet<DeskMaterial> = new Set<DeskMaterial>(['laptopScreen']);
+const WHITE = '#FFFFFF';
 
-/** Colours for the theme. How brightly the glowing parts glow is up to Lights.tsx. */
+/** Colours for the theme. How brightly the bulb glows is up to Lights.tsx. */
 export function paintMaterials(materials: DeskMaterials, theme: Theme): void {
   for (const name of NAMES) {
     const colour = deskColour(theme, name);
     materials[name].color.set(SELF_LIT.has(name) ? UNLIT : colour);
-    if (GLOWING.has(name)) materials[name].emissive.set(colour);
+    if (GLOWING.has(name)) materials[name].emissive.set(DRAWN.has(name) ? WHITE : colour);
   }
 }
 

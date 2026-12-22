@@ -5,7 +5,7 @@ Visitors explore by clicking objects or by following a short guided tour. Recrui
 all of it with **Quick view**, a plain fast page.
 
 The concept is about the person, not about any one project. New projects never need a redesign:
-each one becomes a new window on the laptop and a new sticker on its lid.
+each one becomes a new window on the laptop's screen, with its sticker chip.
 
 ---
 
@@ -13,7 +13,7 @@ each one becomes a new window on the laptop and a new sticker on its lid.
 
 | Object on the desk | Opens | Notes |
 | --- | --- | --- |
-| **Laptop** | Projects | Each project is a window/tab on the screen + a sticker on the lid. Added from `src/content/projects/*.md`, so a new file = a new window + sticker. Clicking a window opens its case-study page. |
+| **Laptop** | Projects | Each project is a window on the screen: a paper card with its sticker chip (label and accent from its `sticker` frontmatter), its title and year and a one-line summary, or the chip and title alone where more would not stay legible. Added from `src/content/projects/*.md`, so a new file = a new window. Clicking a window opens its case-study page. |
 | **Notebook** | Skills | Opens with a page-turn. Skills are grouped by what proves them ("C++ → Codeforces, DSA lab"), never self-rated bars. |
 | **Trophy shelf** | Achievements | JEE Advanced 2025 AIR 673, JEE Main 2025 AIR 1233, Handball Nationals (Class X), hackathons (SIH – VERTEX, KLA Image Restoration, IICPC). New wins = new trophy. |
 | **Wall calendar** | Experience timeline | Scroll timeline; the page tears/flips per entry. |

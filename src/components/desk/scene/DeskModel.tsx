@@ -1,21 +1,24 @@
 /**
- * One desk object, drawn from its parts. When one of its tour stops is
+ * One desk object, drawn from its meshes: one per material, its parts already
+ * in place, built before the scene (mount.tsx). When one of its tour stops is
  * hovered or focused it lifts LIFT_PX on screen with a critically damped
  * spring (no bounce), and settles back when it is left; with reduced motion
  * it stays put and the glow alone shows the hover.
  */
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import type { Group } from 'three';
 import type { DeskObject } from '../../../lib/desk/layout';
 import { atRest, REST, springFrame, type Spring } from '../../../lib/desk/spring';
 import type { DeskInputStore } from './input';
 import type { DeskMaterials } from './materials';
-import { objectMeshes } from './shapes';
+import type { MaterialMesh } from './shapes';
 import { DEGREE, tuple } from './units';
 
 interface DeskModelProps {
   readonly object: DeskObject;
+  /** The object's meshes: a few draw calls per object. */
+  readonly pieces: readonly MaterialMesh[];
   readonly materials: DeskMaterials;
   /** Metres to rise when hovered: LIFT_PX on this stage. */
   readonly lift: number;
@@ -25,15 +28,7 @@ interface DeskModelProps {
   readonly reducedMotion: boolean;
 }
 
-export function DeskModel({ object, materials, lift, stops, input, reducedMotion }: DeskModelProps) {
-  // One mesh per material, its parts already in place: a few draw calls per object.
-  const pieces = useMemo(() => objectMeshes(object.parts), [object]);
-  useEffect(
-    () => () => {
-      for (const { geometry } of pieces) geometry.dispose();
-    },
-    [pieces],
-  );
+export function DeskModel({ object, pieces, materials, lift, stops, input, reducedMotion }: DeskModelProps) {
   const riser = useRef<Group>(null);
   const spring = useRef<Spring>(REST);
   const invalidate = useThree((state) => state.invalidate);

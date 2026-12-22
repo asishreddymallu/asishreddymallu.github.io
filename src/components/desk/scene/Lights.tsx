@@ -25,17 +25,19 @@ interface Lighting {
   readonly lamp: number;
   /** A small light inside the shade, so its inside glows. */
   readonly shade: number;
-  /** How brightly the bulb itself glows. */
+  /**
+   * How brightly the bulb itself glows. The laptop screen shows its drawing as
+   * drawn, how brightly it glows included (src/lib/desk/windows.ts, SCREEN_GLOW);
+   * its idle drift plays in CSS over it (src/lib/desk/idle.ts).
+   */
   readonly bulb: number;
-  /** How brightly the laptop screen glows (its idle drift plays in CSS over it, src/lib/desk/idle.ts). */
-  readonly screen: number;
   /** The screen's light on the keyboard and the desk in front of it. */
   readonly screenLight: number;
 }
 
 const LIGHTING: Readonly<Record<Theme, Lighting>> = {
-  light: { sky: 1.9, sun: 2.2, lamp: 0, shade: 0, bulb: 0, screen: 1.5, screenLight: 0 },
-  dark: { sky: 0.75, sun: 0.18, lamp: 1.6, shade: 0.006, bulb: 2.6, screen: 1.2, screenLight: 0.05 },
+  light: { sky: 1.9, sun: 2.2, lamp: 0, shade: 0, bulb: 0, screenLight: 0 },
+  dark: { sky: 0.75, sun: 0.18, lamp: 1.6, shade: 0.006, bulb: 2.6, screenLight: 0.05 },
 };
 
 /** The window: high on the left, in front of the desk. */
@@ -69,7 +71,6 @@ export function Lights({ theme, materials }: LightsProps) {
 
   useLayoutEffect(() => {
     materials.bulb.emissiveIntensity = level.bulb;
-    materials.laptopScreen.emissiveIntensity = level.screen;
     invalidate();
   }, [materials, level, invalidate]);
 

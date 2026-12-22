@@ -7,7 +7,9 @@
  * (src/scripts/desk-hover.ts), opens the object's panel (DeskPanel.astro,
  * src/scripts/desk-panels.ts); the lamp's switches the theme. The laptop
  * screen's idle glow is a CSS layer over the canvas, placed on the drawn
- * screen by desk-stops.ts, so the scene never redraws while idle.
+ * screen by desk-stops.ts, so the scene never redraws while idle. The stage
+ * lists the published projects for the scene, which draws a window for each
+ * on the laptop screen (src/lib/desk/windows.ts).
  * What shows depends on the mode DeskMode.astro puts on <html>:
  * - desk: all of it, filling the screen below the top bar;
  * - poster (phones): the hero, then the poster and a note;
@@ -26,9 +28,19 @@ import {
   type PosterFormat,
   type PosterKind,
 } from '../../lib/desk/poster';
+import type { ProjectWindow } from '../../lib/desk/windows';
+import { getPublishedProjects } from '../../lib/astro/collections';
 import { THEMES, type Theme } from '../../lib/theme';
 import { withBase } from '../../lib/url';
 import DeskPanel from './DeskPanel.astro';
+
+/** What each project's window on the laptop screen shows, in the order the site lists them. */
+const windows: ProjectWindow[] = (await getPublishedProjects()).map(({ data: { title, summary, year, sticker } }) => ({
+  title,
+  summary,
+  year,
+  sticker,
+}));
 
 /** The panel's id, which each object's button names as the dialog it opens. */
 const PANEL_ID = 'desk-panel';
@@ -65,7 +77,14 @@ const stageVars: [string, string][] = [...posterVars, ['--flight-back', `${FLIGH
 const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join('; ');
 ---
 
-<div class="desk" data-desk data-desk-state="poster" style={stageStyle}>
+<div
+  class="desk"
+  data-desk
+  data-desk-state="poster"
+  data-desk-windows={windows.length}
+  data-desk-projects={JSON.stringify(windows)}
+  style={stageStyle}
+>
   <div class="band"><slot /></div>
   <div class="poster" data-desk-poster role="img" aria-label={POSTER_ALT}></div>
   <canvas class="canvas" aria-hidden="true"></canvas>

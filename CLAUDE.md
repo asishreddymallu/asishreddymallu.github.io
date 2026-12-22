@@ -13,7 +13,7 @@ The full design system is in `DESIGN.md`. Read it before any UI work and follow 
 - The old vanilla site (index.html, script.js, style.css, the 180-frame ezgif sequence) is replaced, not extended.
 
 ## Content rules
-- Projects live in `src/content/projects/*.md`. One file = one laptop window + one lid sticker + one case-study page. Never hard-code projects in components.
+- Projects live in `src/content/projects/*.md`. One file = one laptop window (with its sticker chip) + one case-study page. Never hard-code projects in components.
 - Only real projects with code or a demo. Do not show the old placeholder cards (DSA Visualizer, AI Resume Analyzer, CP Tracker, RC car without photos).
 - Keep the existing Q&A answers almost word for word.
 - Live numbers (Codeforces rating, GitHub repos) are fetched at build time, never at page load.

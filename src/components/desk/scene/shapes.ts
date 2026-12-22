@@ -1,14 +1,35 @@
 /**
- * three.js geometry for the desk's primitives (src/lib/desk/parts.ts). Round
+ * three.js geometry for the desk's shapes (src/lib/desk/parts.ts). Round
  * shapes are drawn with their corners on the outline the framing measures, so
- * nothing is drawn outside what the camera fits and the links cover.
+ * nothing is drawn outside what the camera fits and the links cover. The
+ * code-built shapes come from src/lib/desk/mesh.ts.
  */
-import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, Vector3, type BufferGeometry } from 'three';
-import { crumpleScale, type Shape } from '../../../lib/desk/parts';
+import {
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CylinderGeometry,
+  Euler,
+  IcosahedronGeometry,
+  Matrix4,
+  Quaternion,
+  SphereGeometry,
+  Vector3,
+} from 'three';
+import type { DeskObjectId } from '../../../lib/desk/layout';
+import { bevelledBox, extrusionMesh, latheMesh, type Mesh } from '../../../lib/desk/mesh';
+import type { DeskMaterial } from '../../../lib/desk/palette';
+import { crumpleScale, CYLINDER_SEGMENTS, type Part, type Shape } from '../../../lib/desk/parts';
+import { radians } from './units';
 
-/** Sides round a cylinder or sphere: smooth at the sizes the desk is drawn. */
-const ROUND_SEGMENTS = 32;
-const SPHERE_ROWS = 16;
+/** Sides round and rows down a sphere: only the cricket ball, smooth at the size it is drawn. */
+const SPHERE_SEGMENTS = 20;
+const SPHERE_ROWS = 10;
+/**
+ * three.js starts a cylinder's circle on +z and parts.ts measures it from
+ * +x; starting a quarter turn round puts every drawn corner on a measured one.
+ */
+const FROM_X = Math.PI / 2;
 /** A crumpled ball's facets: an icosahedron split once, 80 faces. */
 const CRUMPLE_DETAIL = 1;
 
@@ -27,22 +48,87 @@ function crumpled(radius: number): BufferGeometry {
   return geometry;
 }
 
+function fromMesh({ positions, normals }: Mesh): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+  return geometry;
+}
+
 export function shapeGeometry(shape: Shape): BufferGeometry {
   switch (shape.kind) {
     case 'box':
-      return new BoxGeometry(...shape.size);
+      return shape.bevel === undefined ? new BoxGeometry(...shape.size) : fromMesh(bevelledBox(shape.size, shape.bevel));
     case 'cylinder':
       return new CylinderGeometry(
         shape.radiusTop,
         shape.radiusBottom,
         shape.height,
-        ROUND_SEGMENTS,
+        shape.segments ?? CYLINDER_SEGMENTS,
         1,
-        shape.open ?? false,
+        false,
+        FROM_X,
       );
     case 'sphere':
       return shape.crumpled === true
         ? crumpled(shape.radius)
-        : new SphereGeometry(shape.radius, ROUND_SEGMENTS, SPHERE_ROWS);
+        : new SphereGeometry(shape.radius, SPHERE_SEGMENTS, SPHERE_ROWS);
+    case 'lathe':
+      return fromMesh(latheMesh(shape.profile, shape.segments));
+    case 'extrusion':
+      return fromMesh(extrusionMesh(shape.outline, shape.depth, shape.chamfer));
   }
 }
+
+/** A part's shape, moved and turned to where it sits in its object, as unindexed triangles. */
+function placedGeometry({ shape, at, turn }: Part): BufferGeometry {
+  const shaped = shapeGeometry(shape);
+  const geometry = shaped.index === null ? shaped : shaped.toNonIndexed();
+  if (geometry !== shaped) shaped.dispose();
+  const rotation = new Quaternion().setFromEuler(new Euler(...radians(turn)));
+  return geometry.applyMatrix4(new Matrix4().compose(new Vector3(...at), rotation, new Vector3(1, 1, 1)));
+}
+
+/** Geometries joined into one; texture coordinates kept only if every one has them. */
+function joined(geometries: readonly BufferGeometry[]): BufferGeometry {
+  const [first] = geometries;
+  if (geometries.length === 1 && first !== undefined) return first;
+  const names = geometries.every((geometry) => geometry.hasAttribute('uv')) ? ['position', 'normal', 'uv'] : ['position', 'normal'];
+  const result = new BufferGeometry();
+  for (const name of names) {
+    const parts = geometries.map((geometry) => geometry.getAttribute(name));
+    const values = new Float32Array(parts.reduce((sum, attribute) => sum + attribute.count * attribute.itemSize, 0));
+    parts.reduce((offset, attribute) => {
+      values.set(attribute.array as ArrayLike<number>, offset);
+      return offset + attribute.count * attribute.itemSize;
+    }, 0);
+    result.setAttribute(name, new BufferAttribute(values, name === 'uv' ? 2 : 3));
+  }
+  for (const geometry of geometries) geometry.dispose();
+  return result;
+}
+
+export interface MaterialMesh {
+  readonly material: DeskMaterial;
+  readonly geometry: BufferGeometry;
+}
+
+/**
+ * An object's parts as one geometry per material, each part already in
+ * place: a few draw calls per object instead of one per part. Materials come
+ * in the order they first appear among the parts.
+ */
+export function objectMeshes(parts: readonly Part[]): MaterialMesh[] {
+  const materials = [...new Set(parts.map(({ material }) => material))];
+  return materials.map((material) => ({
+    material,
+    geometry: joined(parts.filter((part) => part.material === material).map(placedGeometry)),
+  }));
+}
+
+/**
+ * Every desk object's meshes, by object. They are built before the scene, an
+ * object per task (mount.tsx): built together, as the scene is, they would
+ * hold the page too long. They last as long as the page, as the scene does.
+ */
+export type DeskMeshes = ReadonlyMap<DeskObjectId, readonly MaterialMesh[]>;

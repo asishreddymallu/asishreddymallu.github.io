@@ -11,8 +11,8 @@ import type { DeskObject } from '../../../lib/desk/layout';
 import { atRest, REST, springFrame, type Spring } from '../../../lib/desk/spring';
 import type { DeskInputStore } from './input';
 import type { DeskMaterials } from './materials';
-import { shapeGeometry } from './shapes';
-import { DEGREE, radians, tuple } from './units';
+import { objectMeshes } from './shapes';
+import { DEGREE, tuple } from './units';
 
 interface DeskModelProps {
   readonly object: DeskObject;
@@ -26,10 +26,8 @@ interface DeskModelProps {
 }
 
 export function DeskModel({ object, materials, lift, stops, input, reducedMotion }: DeskModelProps) {
-  const pieces = useMemo(
-    () => object.parts.map((part) => ({ part, geometry: shapeGeometry(part.shape) })),
-    [object],
-  );
+  // One mesh per material, its parts already in place: a few draw calls per object.
+  const pieces = useMemo(() => objectMeshes(object.parts), [object]);
   useEffect(
     () => () => {
       for (const { geometry } of pieces) geometry.dispose();
@@ -55,14 +53,8 @@ export function DeskModel({ object, materials, lift, stops, input, reducedMotion
   return (
     <group position={tuple(object.at)} rotation-y={object.yaw * DEGREE}>
       <group ref={riser}>
-        {pieces.map(({ part, geometry }, index) => (
-          <mesh
-            key={index}
-            geometry={geometry}
-            material={materials[part.material]}
-            position={tuple(part.at)}
-            rotation={radians(part.turn)}
-          />
+        {pieces.map(({ material, geometry }) => (
+          <mesh key={material} geometry={geometry} material={materials[material]} />
         ))}
       </group>
     </group>

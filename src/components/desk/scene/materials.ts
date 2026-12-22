@@ -3,7 +3,7 @@
  * Colours come from src/lib/desk/palette.ts; here is only how each surface
  * takes the light.
  */
-import { DoubleSide, FrontSide, MeshStandardMaterial } from 'three';
+import { MeshStandardMaterial } from 'three';
 import { DESK_OBJECTS } from '../../../lib/desk/layout';
 import { DESK_MATERIALS, deskColour, type DeskMaterial } from '../../../lib/desk/palette';
 import type { Theme } from '../../../lib/theme';
@@ -28,20 +28,10 @@ const ROUGHNESS: Partial<Record<DeskMaterial, number>> = {
 };
 const MATT = 0.85;
 
-/** Materials of open shapes, the lamp's shade and the bin, which show their insides. */
-const SEEN_INSIDE: ReadonlySet<DeskMaterial> = new Set(
-  DESK_OBJECTS.flatMap(({ parts }) => parts)
-    .filter(({ shape }) => shape.kind === 'cylinder' && shape.open === true)
-    .map(({ material }) => material),
-);
-
+/** Every shape is closed (hollow ones, the lamp's shade and the bin, have walls), so one side is enough. */
 export function createMaterials(): DeskMaterials {
   const entries = NAMES.map((name) => {
-    const material = new MeshStandardMaterial({
-      roughness: ROUGHNESS[name] ?? MATT,
-      metalness: 0,
-      side: SEEN_INSIDE.has(name) ? DoubleSide : FrontSide,
-    });
+    const material = new MeshStandardMaterial({ roughness: ROUGHNESS[name] ?? MATT, metalness: 0 });
     return [name, material] as const;
   });
   return Object.fromEntries(entries) as Record<DeskMaterial, MeshStandardMaterial>;

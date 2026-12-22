@@ -1,7 +1,18 @@
 import { Euler, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { boundsOf, rotateEuler, type Vec3 } from '../../../src/lib/desk/geometry';
-import { box, CRUMPLE_DEPTH, crumpleScale, cylinder, partPoints, placePoints, sphere, tiltX } from '../../../src/lib/desk/parts';
+import { boundsOf, rotateEuler, type Vec2, type Vec3 } from '../../../src/lib/desk/geometry';
+import {
+  box,
+  CRUMPLE_DEPTH,
+  crumpleScale,
+  cylinder,
+  extrusion,
+  lathe,
+  partPoints,
+  placePoints,
+  sphere,
+  tiltX,
+} from '../../../src/lib/desk/parts';
 
 const RADIAN = Math.PI / 180;
 
@@ -23,7 +34,7 @@ describe('rotateEuler', () => {
 
 describe('parts', () => {
   it('measures a box by its corners, turned and moved', () => {
-    const part = box('paper', [2, 1, 0.5], [10, 0, 0], [0, 0, 90]);
+    const part = box('paper', [2, 1, 0.5], [10, 0, 0], { turn: [0, 0, 90] });
     const { min, max } = boundsOf(partPoints(part));
     expectNear(min, [9.5, -1, -0.25]);
     expectNear(max, [10.5, 1, 0.25]);
@@ -45,6 +56,56 @@ describe('parts', () => {
     expectNear(max, [1.5, 1, 0.5]);
   });
 
+  it('measures a bevelled box by the corners of the box it is cut from', () => {
+    const part = box('laptopBody', [2, 1, 0.5], [0, 0, 0], { bevel: 0.05 });
+    expect(part.shape).toEqual({ kind: 'box', size: [2, 1, 0.5], bevel: 0.05 });
+    const { min, max } = boundsOf(partPoints(part));
+    expectNear(min, [-1, -0.5, -0.25]);
+    expectNear(max, [1, 0.5, 0.25]);
+  });
+
+  /** A cup: in along the foot, up a narrow stem, out to a wide rim and back to the axis. */
+  const CUP: Vec2[] = [
+    [0, 0],
+    [0.5, 0],
+    [0.2, 1],
+    [0.6, 2],
+    [0, 2],
+  ];
+
+  it('measures an upright lathe exactly, by the rims its profile spins', () => {
+    const { min, max } = boundsOf(partPoints(lathe('trophy', CUP, [1, 0, 0])));
+    expectNear(min, [0.4, 0, -0.6]);
+    expectNear(max, [1.6, 2, 0.6]);
+  });
+
+  it('measures a lathe laid on its side', () => {
+    const { min, max } = boundsOf(partPoints(lathe('trophy', CUP, [0, 0, 0], { turn: [0, 0, 90] })));
+    expectNear(min, [-2, -0.6, -0.6]);
+    expectNear(max, [0, 0.6, 0.6]);
+  });
+
+  it('measures an extrusion by its outline at the front and the back', () => {
+    const outline: Vec2[] = [
+      [0, 0],
+      [2, 0],
+      [2, 1],
+      [1, 1],
+      [1, 2],
+      [0, 2],
+    ];
+    const part = extrusion('batBlade', outline, 0.4, [0, 0, 1], { chamfer: 0.05 });
+    expect(part.shape).toEqual({ kind: 'extrusion', outline, depth: 0.4, chamfer: 0.05 });
+    const { min, max } = boundsOf(partPoints(part));
+    expectNear(min, [0, 0, 0.8]);
+    expectNear(max, [2, 2, 1.2]);
+  });
+
+  it('marks the parts that glow', () => {
+    expect(box('laptopScreen', [1, 1, 0.01], [0, 0, 0], { glow: 'screen' }).glow).toBe('screen');
+    expect(box('paper', [1, 1, 0.01], [0, 0, 0])).not.toHaveProperty('glow');
+  });
+
   it('places an object’s points on the desk: turned about the vertical, then moved', () => {
     expectNear(placePoints([[1, 0, 0]], [5, 0, 2], 90)[0] ?? [0, 0, 0], [5, 0, 1]);
   });
@@ -63,7 +124,7 @@ describe('parts', () => {
   });
 
   it('refuses to tilt a part already turned about another axis', () => {
-    expect(() => tiltX([box('paper', [1, 1, 1], [0, 0, 0], [0, 10, 0])], 5)).toThrow(/x axis/);
+    expect(() => tiltX([box('paper', [1, 1, 1], [0, 0, 0], { turn: [0, 10, 0] })], 5)).toThrow(/x axis/);
   });
 });
 

@@ -24,8 +24,8 @@ interface Box {
   readonly height: number;
 }
 
-const deskLink = (page: Page, label: string) =>
-  page.getByRole('navigation', { name: 'Desk' }).getByRole('link', { name: label, exact: true });
+const deskObject = (page: Page, label: string) =>
+  page.getByRole('navigation', { name: 'Desk' }).getByRole('button', { name: label, exact: true });
 const label = (page: Page) => page.locator('[data-desk-tip]');
 
 async function openDesk(page: Page): Promise<void> {
@@ -94,25 +94,25 @@ test.skip(({ isMobile }) => isMobile, ON_PHONES_THE_POSTER_STAYS);
 
 test('labels an object when pointed at, the first after a short wait and the next at once', async ({ page }) => {
   await openDesk(page);
-  const first = await msUntilLabel(page, 'Skills', () => deskLink(page, 'Skills').hover());
+  const first = await msUntilLabel(page, 'Skills', () => deskObject(page, 'Skills').hover());
   expect(first).toBeGreaterThanOrEqual(FIRST_TOOLTIP_DELAY_MS);
-  const next = await msUntilLabel(page, 'Projects', () => deskLink(page, 'Projects').hover());
+  const next = await msUntilLabel(page, 'Projects', () => deskObject(page, 'Projects').hover());
   expect(next).toBeLessThan(AT_ONCE_MS);
 });
 
 test('labels a focused object at once, and Escape hides the label', async ({ page }) => {
   await openDesk(page);
-  await deskLink(page, 'Projects').focus();
+  await deskObject(page, 'Projects').focus();
   const wait = await msUntilLabel(page, 'Skills', () => page.keyboard.press('Tab'));
   expect(wait).toBeLessThan(AT_ONCE_MS);
   await page.keyboard.press('Escape');
   await expect(label(page)).not.toHaveAttribute('data-open');
-  await expect(deskLink(page, 'Skills')).toBeFocused();
+  await expect(deskObject(page, 'Skills')).toBeFocused();
 });
 
 test('keeps the label open while the pointer is on it', async ({ page }) => {
   await openDesk(page);
-  await deskLink(page, 'Achievements').hover();
+  await deskObject(page, 'Achievements').hover();
   await expect(label(page)).toHaveAttribute('data-open', '');
   const tip = await boxOf(label(page));
   await page.mouse.move(tip.x + tip.width / 2, tip.y + tip.height / 2, { steps: 8 });
@@ -123,7 +123,7 @@ test('keeps the label open while the pointer is on it', async ({ page }) => {
 
 test('lifts and lights an object under the pointer, and settles it back when left', async ({ page }) => {
   await openDesk(page);
-  const link = deskLink(page, 'Skills');
+  const link = deskObject(page, 'Skills');
   const box = await boxOf(link);
   const before = await sceneShot(page, box);
   await link.hover();
@@ -134,18 +134,18 @@ test('lifts and lights an object under the pointer, and settles it back when lef
 
 test('lights the object that keyboard focus is on', async ({ page }) => {
   await openDesk(page);
-  const box = await boxOf(deskLink(page, 'Skills'));
-  await deskLink(page, 'Projects').focus();
+  const box = await boxOf(deskObject(page, 'Skills'));
+  await deskObject(page, 'Projects').focus();
   const before = await sceneShot(page, box);
   await page.keyboard.press('Tab');
-  await expect(deskLink(page, 'Skills')).toBeFocused();
+  await expect(deskObject(page, 'Skills')).toBeFocused();
   await expect.poll(async () => meanChange(before, await sceneShot(page, box))).toBeGreaterThan(CHANGED);
 });
 
 test('still lights the object with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openDesk(page);
-  const link = deskLink(page, 'Skills');
+  const link = deskObject(page, 'Skills');
   const box = await boxOf(link);
   const before = await sceneShot(page, box);
   await link.hover();

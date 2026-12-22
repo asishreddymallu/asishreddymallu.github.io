@@ -2,16 +2,21 @@
 /**
  * The desk stage on `/`. The hero comes in through the slot and sits in the
  * band at the top. Below it the 3D desk draws into the canvas, over its
- * poster, once the stage is on screen (src/scripts/desk-loader.ts), and a
- * link over each object leads to its part of the site (src/scripts/desk-stops.ts),
- * with its label on hover or focus (src/scripts/desk-hover.ts).
+ * poster, once the stage is on screen (src/scripts/desk-loader.ts). A button
+ * over each object (src/scripts/desk-stops.ts), labelled on hover or focus
+ * (src/scripts/desk-hover.ts), opens the object's panel (DeskPanel.astro,
+ * src/scripts/desk-panels.ts); the lamp's switches the theme. The laptop
+ * screen's idle glow is a CSS layer over the canvas, placed on the drawn
+ * screen by desk-stops.ts, so the scene never redraws while idle.
  * What shows depends on the mode DeskMode.astro puts on <html>:
  * - desk: all of it, filling the screen below the top bar;
  * - poster (phones): the hero, then the poster and a note;
  * - off, or no mode at all (JavaScript off): the hero alone, as on the Quick view.
  */
-import { profile } from '../../data/profile';
-import { DESK_STOPS, type DeskStop } from '../../lib/desk/layout';
+import { FLIGHT_BACK_MS } from '../../lib/desk/flight';
+import { GLOW_WAVES } from '../../lib/desk/idle';
+import { DESK_STOPS } from '../../lib/desk/layout';
+import { panelOf } from '../../lib/desk/panels';
 import {
   DESK_POSTER_COVER,
   PHONE_POSTER_COVER,
@@ -23,18 +28,10 @@ import {
 } from '../../lib/desk/poster';
 import { THEMES, type Theme } from '../../lib/theme';
 import { withBase } from '../../lib/url';
+import DeskPanel from './DeskPanel.astro';
 
-/** Where a stop's link goes; the lamp goes nowhere, it is a button. */
-function hrefOf({ action }: DeskStop): string | null {
-  switch (action.kind) {
-    case 'section':
-      return `#${action.section}`;
-    case 'resume':
-      return withBase(profile.resume.href);
-    case 'theme':
-      return null;
-  }
-}
+/** The panel's id, which each object's button names as the dialog it opens. */
+const PANEL_ID = 'desk-panel';
 
 const POSTER_ALT =
   "Asish's study desk: a laptop with sticky notes, a notebook, a trophy shelf, a wall calendar, " +
@@ -63,44 +60,56 @@ const posterVars: [string, string][] = [
   ['--phone-poster-size', PHONE_POSTER_COVER.size],
   ['--phone-poster-position', PHONE_POSTER_COVER.position],
 ];
-const posterStyle = posterVars.map(([name, value]) => `${name}: ${value}`).join('; ');
+/** And how long the camera takes to fly home, so what it hid comes back as it lands. */
+const stageVars: [string, string][] = [...posterVars, ['--flight-back', `${FLIGHT_BACK_MS}ms`]];
+const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join('; ');
 ---
 
-<div class="desk" data-desk data-desk-state="poster" style={posterStyle}>
+<div class="desk" data-desk data-desk-state="poster" style={stageStyle}>
   <div class="band"><slot /></div>
   <div class="poster" data-desk-poster role="img" aria-label={POSTER_ALT}></div>
   <canvas class="canvas" aria-hidden="true"></canvas>
+  <div class="glow" data-desk-glow aria-hidden="true">
+    {
+      GLOW_WAVES.map(({ periodS, delayS, darkest }) => (
+        <span style={`--period: ${periodS.toFixed(3)}s; --delay: ${delayS.toFixed(3)}s; --darkest: ${darkest.toFixed(4)}`} />
+      ))
+    }
+  </div>
   <div class="pool" aria-hidden="true"></div>
   <div class="grain" aria-hidden="true"></div>
   <nav class="stops" aria-label="Desk" data-desk-stops>
     {
-      DESK_STOPS.map((stop, index) => {
-        const href = hrefOf(stop);
-        return href === null ? (
+      DESK_STOPS.map((stop, index) =>
+        panelOf(stop) === null ? (
           <button type="button" class="stop" data-stop={index} data-theme-toggle aria-pressed="false">
             <span class="visually-hidden">{stop.label}</span>
           </button>
         ) : (
-          <a class="stop" href={href} data-stop={index}>
+          <button type="button" class="stop" data-stop={index} aria-haspopup="dialog" aria-controls={PANEL_ID}>
             <span class="visually-hidden">{stop.label}</span>
-          </a>
-        );
-      })
+          </button>
+        ),
+      )
     }
   </nav>
   <p class="tip" data-desk-tip aria-hidden="true"></p>
   <p class="note container">Explore on desktop or use <a href={withBase('/quick/')}>Quick view</a></p>
+  <DeskPanel id={PANEL_ID} />
 </div>
 
 <script>
   import { watchDeskHover } from '../../scripts/desk-hover';
   import { startDesk } from '../../scripts/desk-loader';
+  import { watchDeskPanels } from '../../scripts/desk-panels';
   import { placeDeskStops } from '../../scripts/desk-stops';
 
   const stage = document.querySelector<HTMLElement>('[data-desk]');
   if (stage && document.documentElement.dataset['deskMode'] === 'desk') {
     placeDeskStops(stage);
     watchDeskHover(stage);
+    // Before the scene starts, so a scene that mounts with a panel open starts at its close-up.
+    watchDeskPanels(stage);
     startDesk(stage);
   }
 </script>
@@ -109,6 +118,7 @@ const posterStyle = posterVars.map(([name, value]) => `${name}: ${value}`).join(
   /* Off, or JavaScript off: the hero alone. */
   .poster,
   .canvas,
+  .glow,
   .pool,
   .grain,
   .stops,
@@ -242,6 +252,71 @@ const posterStyle = posterVars.map(([name, value]) => `${name}: ${value}`).join(
   @keyframes desk-poster-hold {
     from {
       background-image: var(--poster-image);
+    }
+  }
+
+  /*
+   * The screen's idle glow (src/lib/desk/idle.ts): over the screen the scene
+   * draws (desk-stops.ts clips it there), one layer per slow wave dims it a
+   * little and back. Opacity only, so it runs on the compositor and the scene
+   * draws nothing while idle. Reduced motion leaves the screen as drawn.
+   */
+  [data-desk-state='ready'] .glow[data-placed] {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .glow span {
+    position: absolute;
+    inset: 0;
+    /* A dimmer, not a colour: it takes a share of the screen's light away. */
+    background: #000;
+    opacity: 0;
+    animation: desk-glow calc(var(--period) / 2) cubic-bezier(0.37, 0, 0.63, 1) var(--delay) infinite alternate;
+  }
+
+  @keyframes desk-glow {
+    to {
+      opacity: var(--darkest);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glow span {
+      animation: none;
+    }
+  }
+
+  /*
+   * While a panel is open (desk-panels.ts) the hero, the screen's glow and the
+   * lamp's pool step back. The glow and the pool lie where the home camera
+   * draws the screen and the lamp, so they come back once it has flown home.
+   */
+  .band,
+  .glow,
+  .pool {
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+
+  .glow,
+  .pool {
+    transition-delay: var(--flight-back, 0ms);
+  }
+
+  [data-desk-panel] .band,
+  [data-desk-panel] .glow,
+  [data-desk-panel] .pool {
+    opacity: 0;
+    transition: opacity var(--dur-exit) var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glow,
+    .pool {
+      transition-delay: 0s;
     }
   }
 

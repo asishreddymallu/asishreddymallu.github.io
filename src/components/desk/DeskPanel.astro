@@ -1,0 +1,259 @@
+---
+/**
+ * The desk's panel (DESIGN.md §4 and §5): the one dialog each object but the
+ * lamp opens, docked beside the object and grown from it by
+ * src/scripts/desk-panels.ts while the camera flies to the object. It has no
+ * content of its own: the script moves the object's Quick view sections into
+ * it while it is open and puts them back after, so nothing is written twice.
+ * The résumé has no section on the page, so its sheet lives here: page 1 of
+ * the PDF as paper (src/lib/resume-preview.ts), with the PDF to download or open.
+ */
+import { profile } from '../../data/profile';
+import { RESUME_PREVIEW } from '../../lib/resume-preview';
+import { withBase } from '../../lib/url';
+import Icon from '../quick/Icon.astro';
+
+interface Props {
+  /** The dialog's id, which each object's button names in aria-controls. */
+  id: string;
+}
+
+const { id } = Astro.props;
+const pdf = withBase(profile.resume.href);
+---
+
+<dialog id={id} class="panel" data-desk-dialog data-lenis-prevent>
+  <div class="bar" data-desk-dialog-bar>
+    <button type="button" class="close" data-desk-close>
+      <Icon name="close" size={18} />
+      Close
+    </button>
+  </div>
+  <div class="body" data-desk-dialog-body>
+    <section id="resume" class="resume" aria-labelledby="resume-title" data-desk-resume hidden>
+      <h2 id="resume-title">Résumé</h2>
+      <div class="actions">
+        <a class="cta" href={pdf} download>
+          <Icon name="download" />
+          Download PDF
+        </a>
+        <a class="secondary" href={pdf} target="_blank" rel="noopener">
+          Open in new tab
+          <Icon name="external" size={16} />
+        </a>
+      </div>
+      <picture class="sheet">
+        <source type="image/avif" srcset={withBase(RESUME_PREVIEW.files.avif)} />
+        <img
+          src={withBase(RESUME_PREVIEW.files.webp)}
+          width={RESUME_PREVIEW.width}
+          height={RESUME_PREVIEW.height}
+          alt={`Page 1 of ${profile.name}’s résumé`}
+          loading="lazy"
+          decoding="async"
+        />
+      </picture>
+    </section>
+  </div>
+</dialog>
+
+<style>
+  /* The page under an open panel stays put. */
+  :global(html[data-panel-open]) {
+    overflow: hidden;
+  }
+
+  /* Where the page's scrollbar took room, its gutter keeps it, so the stage stays as wide. */
+  :global(html[data-panel-open='gutter']) {
+    scrollbar-gutter: stable;
+  }
+
+  /*
+   * Placed and grown by desk-panels.ts, in viewport pixels. Paper: the page's
+   * grain shows through the surface as strongly as it does on the page.
+   */
+  .panel {
+    --bar-height: calc(44px + 2 * var(--space-3));
+    position: fixed;
+    inset: auto;
+    top: var(--panel-top, 0);
+    left: var(--panel-left, 0);
+    width: var(--panel-width, 0);
+    height: var(--panel-height, 0);
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: var(--bar-height);
+    color: var(--text);
+    background:
+      linear-gradient(
+        oklch(from var(--surface) l c h / calc(1 - var(--grain-opacity))),
+        oklch(from var(--surface) l c h / calc(1 - var(--grain-opacity)))
+      ),
+      var(--grain-image),
+      var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-panel);
+    transform-origin: var(--grow-x, 50%) var(--grow-y, 50%);
+  }
+
+  /* The desk beside the panel stays in view, and a click there closes the panel. */
+  .panel::backdrop {
+    background: none;
+  }
+
+  /* Pinned to the top, on the same paper, its grain lined up with the panel's. */
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    height: var(--bar-height);
+    padding: var(--space-3);
+    background: inherit;
+  }
+
+  .close {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    font-weight: 600;
+  }
+
+  /* Every block starts on one left edge (DESIGN.md §4). */
+  .body {
+    display: grid;
+    gap: var(--space-7);
+    padding: 0 var(--space-6) var(--space-7);
+  }
+
+  /* The Quick view sections, set for a column about 500 px wide. */
+  .body :global(.section) {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .body :global(.section + .section) {
+    padding-top: var(--space-7);
+    border-top: 1px solid var(--border);
+  }
+
+  .body :global(.section .number) {
+    display: none;
+  }
+
+  .body :global(.section .head) {
+    margin-bottom: var(--space-5);
+  }
+
+  .body h2,
+  .body :global(.section h2) {
+    font-size: 2rem;
+  }
+
+  .body :global(.row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .body :global(.row-meta) {
+    flex-direction: row;
+    padding-top: 0;
+  }
+
+  .body :global(.email) {
+    font-size: 1.5rem;
+  }
+
+  .resume {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .resume[hidden] {
+    display: none;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-control);
+    background: var(--lamp);
+    color: var(--on-lamp);
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow:
+      0 1px 0 oklch(from var(--lamp) calc(l - 0.18) c h),
+      0 10px 24px -12px oklch(from var(--lamp) calc(l - 0.2) c h / 0.7);
+    transition:
+      scale var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out);
+  }
+
+  .cta:hover {
+    box-shadow:
+      0 1px 0 oklch(from var(--lamp) calc(l - 0.18) c h),
+      0 14px 28px -12px oklch(from var(--lamp) calc(l - 0.2) c h / 0.85);
+  }
+
+  .cta:active {
+    scale: 0.97;
+  }
+
+  .secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    font-weight: 600;
+  }
+
+  /*
+   * The printed page on paper in both themes: the page's white takes the
+   * paper's tone and its ink stays ink. By night the paper is the warm
+   * off-white of the text, so the sheet does not glare.
+   */
+  .sheet {
+    --paper: var(--surface);
+    display: block;
+    isolation: isolate;
+    background: var(--paper);
+    border: 1px solid var(--border);
+    box-shadow:
+      0 1px 1px var(--shadow-tint),
+      0 12px 28px -16px var(--shadow-tint);
+  }
+
+  :global(html[data-theme='dark']) .sheet {
+    --paper: var(--text);
+  }
+
+  .sheet img {
+    display: block;
+    width: 100%;
+    height: auto;
+    mix-blend-mode: multiply;
+  }
+</style>

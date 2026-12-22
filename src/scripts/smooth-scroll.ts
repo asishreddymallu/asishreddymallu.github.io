@@ -19,3 +19,9 @@ function sync(): void {
 
 sync();
 reducedMotion.addEventListener('change', sync);
+
+/** Puts the page at its top at once, stopping any smooth scroll on its way, as a desk panel opens. */
+export function jumpToTop(): void {
+  if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
+  else window.scrollTo({ top: 0, behavior: 'instant' });
+}

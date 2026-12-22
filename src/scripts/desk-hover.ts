@@ -1,13 +1,15 @@
 /**
- * What the desk does when a link over an object is pointed at or focused. It
+ * What the desk does when a button over an object is pointed at or focused. It
  * shows the object's label, the first one after a short wait and the rest at
  * once (CLAUDE.md), or at once for keyboard focus; and it tells the 3D scene,
  * which lifts the object and lights it, through DESK_HOVER_EVENT on the stage.
  * The label can be dismissed with Escape and stays open while the pointer is
- * on it (WCAG 1.4.13).
+ * on it (WCAG 1.4.13). An open panel covers the desk, so nothing is hovered
+ * under it.
  */
 import { placeTooltip } from '../lib/desk/tooltip-place';
 import { closeTooltip, COLD, openTooltip, tooltipDelay, type TooltipState } from '../lib/desk/tooltip-timing';
+import { DESK_PANEL_EVENT } from './desk-panel-event';
 
 export const DESK_HOVER_EVENT = 'desk:hover';
 
@@ -114,6 +116,13 @@ export function watchDeskHover(stage: HTMLElement): void {
   tip.addEventListener('pointerleave', (event) => {
     if (pointed && event.relatedTarget === pointed) return;
     pointed = null;
+    refresh();
+  });
+  // The pointer stays over the object it clicked until it moves, but the panel now covers it.
+  stage.addEventListener(DESK_PANEL_EVENT, (event) => {
+    if ((event as CustomEvent<number | null>).detail === null) return;
+    pointed = null;
+    focused = null;
     refresh();
   });
   document.addEventListener('keydown', (event) => {

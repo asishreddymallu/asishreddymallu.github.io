@@ -477,3 +477,14 @@ test.describe('reading aids', () => {
     }
   });
 });
+
+test.describe('MailTrace, a team project', () => {
+  const PART = /My part: the FastAPI backend that parses raw \.eml files.*SQLite to PostgreSQL with Alembic.*Nginx/s;
+
+  test('says what my part of it was, on its case study and on its Quick view row', async ({ page }) => {
+    await page.goto(caseStudyPath('vertex'));
+    await expect(page.locator('header .role')).toHaveText(PART);
+    await page.goto('/quick/');
+    await expect(page.locator('.role', { hasText: 'FastAPI backend' })).toHaveText(PART);
+  });
+});

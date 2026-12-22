@@ -11,7 +11,7 @@ const yearMonth = z
   .regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'Use YYYY or YYYY-MM.');
 
 export const ACCENTS = ['lamp', 'ball', 'screen'] as const;
-export const ACHIEVEMENT_KINDS = ['exam', 'sport', 'hackathon'] as const;
+export const ACHIEVEMENT_KINDS = ['exam', 'contest', 'sport', 'hackathon'] as const;
 
 const SUMMARY_MAX_LENGTH = 160;
 const HEADLINE_MAX_LENGTH = 72;

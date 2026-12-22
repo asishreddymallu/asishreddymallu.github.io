@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CLOSE_UP_FILL,
+  CLOSE_UP_MAX_ZOOM,
+  closeUpCamera,
   deskCamera,
   deskSlab,
   frameDesk,
@@ -12,14 +15,24 @@ import {
   project,
   rectArea,
   SAFE_AREA,
+  screenPolygon,
   screenRect,
   stopRect,
+  unionRect,
   type CameraPose,
   type Rect,
   type Stage,
 } from '../../../src/lib/desk/framing';
 import { add, boxCentre, boxCorners, dot, normalize, sub, type Box } from '../../../src/lib/desk/geometry';
-import { DESK_OBJECTS, DESK_STOPS, DESK_TOP, DESK_WIDTH, LAPTOP_SCREEN } from '../../../src/lib/desk/layout';
+import {
+  DESK_OBJECTS,
+  DESK_STOPS,
+  DESK_TOP,
+  DESK_WIDTH,
+  LAPTOP_SCREEN,
+  type DeskStop,
+} from '../../../src/lib/desk/layout';
+import { freeArea, panelRect, panelSide } from '../../../src/lib/desk/panels';
 import { FOV_DEGREES } from '../../../src/lib/desk/view';
 
 /** 1440 by 900 less the 76 px top bar: the screen the desk is framed for. */
@@ -51,8 +64,11 @@ const MAX_SCREEN_TILT_DEGREES = 5;
 const MAX_WIDER_AT_REFERENCE = 0.1;
 /** Rounding the solver may leave, as a share of the stage. */
 const SLACK = 1e-4;
+/** How far the screen's middle may sit from the lid's middle on the stage (a 2 mm offset, drawn). */
+const SCREEN_OFF_MIDDLE_PX = 4;
 
 const width = (rect: Rect) => rect.right - rect.left;
+const height = (rect: Rect) => rect.bottom - rect.top;
 const degrees = (radians: number) => (radians * 180) / Math.PI;
 
 function expectInside(rect: Rect, stage: Stage, what: string): void {
@@ -250,6 +266,120 @@ describe('hovering', () => {
       expect(back.x).toBeCloseTo(x, 6);
       expect(back.y).toBeCloseTo(y, 6);
       expect(back.depth).toBeCloseTo(depth, 9);
+    }
+  });
+});
+
+describe('the screen glow', () => {
+  it('lies on the drawn laptop screen, centred on its middle, at every stage shape', () => {
+    for (const stage of STAGES) {
+      const camera = deskCamera(stage);
+      const corners = screenPolygon(camera, stage);
+      const laptop = objectRect('laptop', camera, stage);
+      expect(corners).toHaveLength(4);
+      for (const { x, y } of corners) {
+        expect(x).toBeGreaterThan(laptop.left);
+        expect(x).toBeLessThan(laptop.right);
+        expect(y).toBeGreaterThan(laptop.top);
+        expect(y).toBeLessThan(laptop.bottom);
+      }
+      // The screen sits a little above the lid's middle: its chin bezel is taller than its top one.
+      const middle = project(LAPTOP_SCREEN.centre, camera, stage);
+      const meanX = corners.reduce((sum, { x }) => sum + x, 0) / corners.length;
+      const meanY = corners.reduce((sum, { y }) => sum + y, 0) / corners.length;
+      expect(Math.abs(meanX - middle.x), `${stage.width} by ${stage.height}`).toBeLessThan(1);
+      expect(Math.abs(meanY - middle.y), `${stage.width} by ${stage.height}`).toBeLessThan(SCREEN_OFF_MIDDLE_PX);
+    }
+  });
+
+  it('runs round the screen in one direction, so the polygon never crosses itself', () => {
+    const corners = screenPolygon(deskCamera(REFERENCE), REFERENCE);
+    const turns = corners.map((point, i) => {
+      const next = corners[(i + 1) % corners.length];
+      const after = corners[(i + 2) % corners.length];
+      if (!next || !after) throw new Error('A corner is missing.');
+      return Math.sign((next.x - point.x) * (after.y - next.y) - (next.y - point.y) * (after.x - next.x));
+    });
+    expect(new Set(turns).size).toBe(1);
+  });
+});
+
+describe('the close-up beside an open panel', () => {
+  /** The stages under the top bar of the two windows the panels were sketched for: 1440 by 900 and 1024 by 768. */
+  const SKETCHED: readonly Stage[] = [REFERENCE, { width: 1024, height: 692 }];
+  const PANEL_STOPS = DESK_STOPS.filter(({ action }) => action.kind !== 'theme');
+  /** Rounding the solver may leave, in pixels. */
+  const PIXEL_SLACK = 1e-3;
+
+  /** Where a stop's objects are drawn, and the area beside its panel that the close-up has. */
+  function shots(stage: Stage) {
+    const desk = deskCamera(stage);
+    return PANEL_STOPS.map((stop) => {
+      const free = freeArea(stage, panelRect(stage, panelSide(stopRect(stop, desk, stage), stage)));
+      const camera = closeUpCamera(stop, desk, stage, free);
+      const drawn = (pose: CameraPose) => unionRect(stop.objects.map((id) => objectRect(id, pose, stage)));
+      return { stop, free, camera, atDesk: drawn(desk), close: drawn(camera) };
+    });
+  }
+
+  const label = (stop: DeskStop, stage: Stage) => `${stop.label} at ${stage.width} by ${stage.height}`;
+
+  it.each(SKETCHED)('centres each stop in the free area at $width by $height', (stage) => {
+    for (const { stop, free, close } of shots(stage)) {
+      expect(close.left, label(stop, stage)).toBeGreaterThanOrEqual(free.left);
+      expect(close.right, label(stop, stage)).toBeLessThanOrEqual(free.right);
+      expect(close.top, label(stop, stage)).toBeGreaterThanOrEqual(free.top);
+      expect(close.bottom, label(stop, stage)).toBeLessThanOrEqual(free.bottom);
+      expect(Math.abs((close.left + close.right - free.left - free.right) / 2), label(stop, stage)).toBeLessThan(PIXEL_SLACK);
+      expect(Math.abs((close.top + close.bottom - free.top - free.bottom) / 2), label(stop, stage)).toBeLessThan(PIXEL_SLACK);
+    }
+  });
+
+  it.each(SKETCHED)(
+    `draws each stop as big as it may be at $width by $height: ${CLOSE_UP_FILL * 100}% of the free area one way, or ${CLOSE_UP_MAX_ZOOM} times its size on the desk`,
+    (stage) => {
+      for (const { stop, free, atDesk, close } of shots(stage)) {
+        const limits = [
+          width(close) / (CLOSE_UP_FILL * width(free)),
+          height(close) / (CLOSE_UP_FILL * height(free)),
+          width(close) / (CLOSE_UP_MAX_ZOOM * width(atDesk)),
+          height(close) / (CLOSE_UP_MAX_ZOOM * height(atDesk)),
+        ];
+        expect(Math.max(...limits), label(stop, stage)).toBeCloseTo(1, 6);
+        expect(width(close), label(stop, stage)).toBeGreaterThan(width(atDesk));
+      }
+    },
+  );
+
+  it.each(STAGES)('runs the desk top off both sides and the bottom in every close-up at $width by $height', (stage) => {
+    const desk = deskCamera(stage);
+    const closeUps = shots(stage);
+    const slab = deskSlab(
+      stage,
+      desk,
+      closeUps.map(({ camera }) => camera),
+    );
+    const [left, , back] = slab.min;
+    const [right, top, front] = slab.max;
+    for (const { stop, camera } of closeUps) {
+      expect(project([left, top, back], camera, stage).x, label(stop, stage)).toBeLessThan(0);
+      expect(project([right, top, back], camera, stage).x, label(stop, stage)).toBeGreaterThan(stage.width);
+      expect(project([camera.target[0], top, front], camera, stage).y, label(stop, stage)).toBeGreaterThan(stage.height);
+    }
+  });
+
+  it('leaves the desk top as it was for the desk camera alone', () => {
+    const desk = deskCamera(REFERENCE);
+    expect(deskSlab(REFERENCE, desk, [])).toEqual(deskSlab(REFERENCE, desk));
+  });
+
+  it.each(SKETCHED)('looks the way the desk camera looks, with its field of view, at $width by $height', (stage) => {
+    const desk = deskCamera(stage);
+    const forward = normalize(sub(desk.target, desk.eye));
+    for (const { stop, camera } of shots(stage)) {
+      const looks = normalize(sub(camera.target, camera.eye));
+      for (const axis of [0, 1, 2] as const) expect(looks[axis], label(stop, stage)).toBeCloseTo(forward[axis], 9);
+      expect(camera.fov).toBe(desk.fov);
     }
   });
 });

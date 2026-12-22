@@ -1,15 +1,27 @@
 /**
  * The desk scene: the camera framed for the stage (src/lib/desk/framing.ts),
+ * flown to an object's close-up while its panel is open (src/lib/desk/flight.ts),
  * the lights for the theme, the desk top, every object from
  * src/lib/desk/layout.ts, their contact shadows and the cursor's glow.
  */
-import { useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo } from 'react';
-import { BoxGeometry, Color, PerspectiveCamera } from 'three';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { BoxGeometry, Color, PerspectiveCamera, type Camera } from 'three';
+import {
+  FLIGHT_BACK_MS,
+  FLIGHT_OUT_MS,
+  flightPose,
+  flyTo,
+  landed,
+  restingAt,
+  stepFlight,
+  type Flight,
+} from '../../../lib/desk/flight';
 import { deskCamera, deskSlab, liftMetres, type CameraPose, type Stage } from '../../../lib/desk/framing';
 import { boxCentre, type Box } from '../../../lib/desk/geometry';
 import { DESK_OBJECTS, DESK_STOPS, type DeskObjectId } from '../../../lib/desk/layout';
 import { deskLightColour, PALETTE } from '../../../lib/desk/palette';
+import { PANEL_IDS, panelCamera, stopOf } from '../../../lib/desk/panels';
 import type { Theme } from '../../../lib/theme';
 import { CursorGlow } from './CursorGlow';
 import { DeskModel } from './DeskModel';
@@ -31,24 +43,73 @@ const STOPS_OF: ReadonlyMap<DeskObjectId, readonly number[]> = new Map(
 );
 const NO_STOPS: readonly number[] = [];
 
-/** Puts the camera where the framing says, and paints the wall behind the desk. */
-function Viewpoint({ pose, wall }: { readonly pose: CameraPose; readonly wall: string }) {
-  const camera = useThree((state) => state.camera);
+/** Paints the wall behind the desk. */
+function Wall({ colour }: { readonly colour: string }) {
   const scene = useThree((state) => state.scene);
   const invalidate = useThree((state) => state.invalidate);
   useLayoutEffect(() => {
-    camera.position.set(...tuple(pose.eye));
-    camera.lookAt(...tuple(pose.target));
-    if (camera instanceof PerspectiveCamera) {
-      camera.fov = pose.fov;
-      camera.updateProjectionMatrix();
-    }
+    scene.background = new Color(colour);
     invalidate();
-  }, [camera, pose, invalidate]);
+  }, [scene, colour, invalidate]);
+  return null;
+}
+
+/** Points `camera` the way `pose` says. */
+function aim(camera: Camera, pose: CameraPose): void {
+  camera.position.set(...tuple(pose.eye));
+  camera.lookAt(...tuple(pose.target));
+  if (camera instanceof PerspectiveCamera) {
+    camera.fov = pose.fov;
+    camera.updateProjectionMatrix();
+  }
+}
+
+interface CameraRigProps {
+  /** Where the camera rests while no panel is open. */
+  readonly home: CameraPose;
+  /** Where it looks while a panel is open: the object's close-up beside the panel. */
+  readonly closeUp: CameraPose | null;
+  readonly reducedMotion: boolean;
+}
+
+/**
+ * Puts the camera where the framing says, at the desk or at an open panel's
+ * close-up, and flies it between the two along an arc (DESIGN.md §5: about
+ * 700 ms out, ease-in-out, and 20% faster back). The flight keeps to the
+ * clock, not to frames, so slow frames never stretch it. Reduced motion and a
+ * new stage size cut straight to the view instead.
+ */
+function CameraRig({ home, closeUp, reducedMotion }: CameraRigProps) {
+  const camera = useThree((state) => state.camera);
+  const invalidate = useThree((state) => state.invalidate);
+  const flight = useRef<Flight | null>(null);
+  const framedFor = useRef(home);
+  /**
+   * When the flight last moved, on performance.now()'s clock: from when it was
+   * asked for, so a first frame that comes late does not make it land late.
+   */
+  const movedAt = useRef(0);
+
   useLayoutEffect(() => {
-    scene.background = new Color(wall);
+    const to = closeUp ?? home;
+    const current = flight.current;
+    const cut = current === null || reducedMotion || home !== framedFor.current;
+    framedFor.current = home;
+    flight.current = cut ? restingAt(to) : flyTo(current, to, closeUp ? FLIGHT_OUT_MS : FLIGHT_BACK_MS);
+    movedAt.current = performance.now();
+    aim(camera, flightPose(flight.current));
     invalidate();
-  }, [scene, wall, invalidate]);
+  }, [camera, home, closeUp, reducedMotion, invalidate]);
+
+  useFrame(() => {
+    const current = flight.current;
+    if (!current || landed(current)) return;
+    const now = performance.now();
+    flight.current = stepFlight(current, now - movedAt.current);
+    movedAt.current = now;
+    aim(camera, flightPose(flight.current));
+    if (!landed(flight.current)) invalidate();
+  });
   return null;
 }
 
@@ -70,14 +131,29 @@ interface DeskProps {
   readonly stage: Stage;
   readonly theme: Theme;
   readonly reducedMotion: boolean;
+  /** The stop whose panel is open, by its index in DESK_STOPS, or null. */
+  readonly panel: number | null;
   readonly input: DeskInputStore;
 }
 
-export function Desk({ stage, theme, reducedMotion, input }: DeskProps) {
+export function Desk({ stage, theme, reducedMotion, panel, input }: DeskProps) {
   const { width, height } = stage;
   const size = useMemo(() => ({ width, height }), [width, height]);
   const camera = useMemo(() => deskCamera(size), [size]);
-  const slab = useMemo(() => deskSlab(size, camera), [size, camera]);
+  /** Each panel's close-up on this stage, by its stop's index in DESK_STOPS. */
+  const closeUps = useMemo(
+    () =>
+      new Map(
+        PANEL_IDS.map((id) => {
+          const stop = stopOf(id);
+          return [DESK_STOPS.indexOf(stop), panelCamera(stop, camera, size)] as const;
+        }),
+      ),
+    [camera, size],
+  );
+  // The desk top runs out of every view the camera flies to; the shadows fall only on the desk the objects stand on.
+  const slab = useMemo(() => deskSlab(size, camera, [...closeUps.values()]), [size, camera, closeUps]);
+  const shadowSlab = useMemo(() => deskSlab(size, camera), [size, camera]);
   const materials = useMemo(createMaterials, []);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => () => disposeMaterials(materials), [materials]);
@@ -88,8 +164,13 @@ export function Desk({ stage, theme, reducedMotion, input }: DeskProps) {
 
   return (
     <>
-      <Viewpoint pose={camera} wall={PALETTE[theme].bg} />
-      <Lights theme={theme} materials={materials} input={input} />
+      <Wall colour={PALETTE[theme].bg} />
+      <CameraRig
+        home={camera}
+        closeUp={panel === null ? null : (closeUps.get(panel) ?? null)}
+        reducedMotion={reducedMotion}
+      />
+      <Lights theme={theme} materials={materials} />
       <DeskTop slab={slab} materials={materials} />
       {DESK_OBJECTS.map((object) => (
         <DeskModel
@@ -102,7 +183,7 @@ export function Desk({ stage, theme, reducedMotion, input }: DeskProps) {
           reducedMotion={reducedMotion}
         />
       ))}
-      <DeskShadow slab={slab} colour={deskLightColour(theme, 'shadow')} opacity={SHADOW_OPACITY[theme]} />
+      <DeskShadow slab={shadowSlab} colour={deskLightColour(theme, 'shadow')} opacity={SHADOW_OPACITY[theme]} />
       <CursorGlow theme={theme} camera={camera} stage={size} input={input} reducedMotion={reducedMotion} />
     </>
   );

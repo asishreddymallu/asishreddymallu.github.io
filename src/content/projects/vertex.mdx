@@ -2,6 +2,7 @@
 title: MailTrace (team VERTEX)
 summary: Smart India Hackathon 2026 team entry (SIH26106), email forensics that traces relay paths, checks SPF, DKIM and DMARC and scores phishing risk.
 headline: Team project · Smart India Hackathon 2026 (SIH26106)
+role: the FastAPI backend that parses raw .eml files, checks SPF, DKIM and DMARC, rebuilds the relay path and maps sender IPs with GeoIP and ASN lookups; the TF-IDF and logistic regression classifier, the domain, URL and attachment checks and the explainable risk score, with campaigns linked in a NetworkX graph over SHA-256 evidence chains; and the move from SQLite to PostgreSQL with Alembic, with the app containerised in Docker Compose behind Nginx.
 stack: [Python, FastAPI, React, PostgreSQL, Tailwind CSS]
 year: 2026
 order: 4

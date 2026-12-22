@@ -81,7 +81,7 @@ test.describe('/quick', () => {
 
   test('shows the achievements from DESIGN.md', async ({ page }) => {
     const section = page.getByRole('region', { name: 'Achievements' });
-    for (const text of ['All India Rank 673', 'All India Rank 1233', 'Handball Nationals']) {
+    for (const text of ['All India Rank 673', 'All India Rank 1233', 'Codeforces Expert', 'Maximum rating 1683, handle Asish_Uchiha', 'Handball Nationals']) {
       await expect(section.getByText(text)).toBeVisible();
     }
   });

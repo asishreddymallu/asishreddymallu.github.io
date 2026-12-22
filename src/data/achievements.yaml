@@ -17,14 +17,21 @@
   detail: All India Rank 1233
   year: 2025
 
-- id: handball-nationals
+- id: codeforces-expert
   order: 3
+  kind: contest
+  title: Codeforces Expert
+  detail: Maximum rating 1683, handle Asish_Uchiha
+  href: https://codeforces.com/profile/Asish_Uchiha
+
+- id: handball-nationals
+  order: 4
   kind: sport
   title: Handball Nationals
   detail: Played at the Nationals in Class X
 
 - id: sih-vertex
-  order: 4
+  order: 5
   kind: hackathon
   title: Smart India Hackathon 2026
   detail: Team VERTEX, problem SIH26106, built MailTrace for email forensics
@@ -32,7 +39,7 @@
   href: https://github.com/Neoeon-dev/VERTEX
 
 - id: kla-image-restoration
-  order: 5
+  order: 6
   kind: hackathon
   title: KLA Image Restoration challenge
   detail: Team entry, 28.66 dB PSNR and 0.947 SSIM on validation
@@ -40,7 +47,7 @@
   href: https://github.com/asishreddymallu/KLA-Image-Restoration
 
 - id: iicpc-hackathon
-  order: 6
+  order: 7
   kind: hackathon
   title: IICPC Hackathon, December 2026
   detail: Built an AI Interviewer

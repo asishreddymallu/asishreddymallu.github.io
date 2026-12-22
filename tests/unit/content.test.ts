@@ -39,7 +39,7 @@ const FORBIDDEN_DASHES = /[\u2014\u2015]/;
 describe.each([
   ['qa', qaSchema, 5],
   ['skills', skillSchema, 1],
-  ['achievements', achievementSchema, 6],
+  ['achievements', achievementSchema, 7],
   ['experience', experienceSchema, 1],
 ] as const)('src/data/%s.yaml', (name, schema, minimum) => {
   const entries = readYamlList(name);

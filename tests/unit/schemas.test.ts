@@ -126,6 +126,7 @@ describe('data schemas', () => {
   it('limits achievements to the known kinds', () => {
     const base = { title: 'JEE Advanced 2025', order: 1 };
     expect(achievementSchema.safeParse({ ...base, kind: 'exam' }).success).toBe(true);
+    expect(achievementSchema.safeParse({ ...base, kind: 'contest' }).success).toBe(true);
     expect(achievementSchema.safeParse({ ...base, kind: 'other' }).success).toBe(false);
   });
 

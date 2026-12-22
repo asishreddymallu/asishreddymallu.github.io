@@ -1,9 +1,10 @@
 /**
  * Local Lighthouse gate (DESIGN.md section 7): performance and accessibility
  * scores for the home page, the Quick view and every case study, on
- * Lighthouse's mobile and desktop settings. Run it with `npm run lighthouse`,
- * which builds first. It stays out of CI because shared runners give noisy
- * performance scores.
+ * Lighthouse's mobile and desktop settings, and the desk's page on desktop
+ * three runs in a row at full speed and on a CPU twice as slow. Run it with
+ * `npm run lighthouse`, which builds first. It stays out of CI because shared
+ * runners give noisy performance scores.
  */
 import { readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -16,21 +17,45 @@ import desktopConfig from 'lighthouse/core/config/desktop-config.js';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4330;
 const DEBUGGING_PORT = 9333;
-/** What every page scores at least. */
-const BUDGET = { performance: 95, accessibility: 95 };
-/**
- * Pages held to their own scores (Phase 3 plan): the 3D desk may cost the
- * home page some performance on desktop; the Quick view stays at 100.
- */
+/** What every page scores at least: the Quick view and the case studies stay at 100. */
+const BUDGET = { performance: 100, accessibility: 100 };
+/** Pages held to their own scores: the 3D desk may cost the home page a little performance. */
 const PAGE_BUDGETS = {
-  '/': { performance: 85, accessibility: 95 },
-  '/quick/': { performance: 100, accessibility: 95 },
+  '/': { performance: 92, accessibility: 100 },
 };
+/**
+ * The desk's page on desktop is checked several runs in a row, each held to
+ * the budget, at full speed and on a CPU twice as slow, where its startup
+ * shows (DESIGN.md section 7, Phase 4a plan).
+ */
+const DESK_PAGE = '/';
+const DESK_RUNS = 3;
+const SLOW_CPU = 2;
 const CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'];
 const FORM_FACTORS = [
   { name: 'mobile', config: undefined },
   { name: 'desktop', config: desktopConfig },
 ];
+
+/** Lighthouse's desktop settings with the CPU slowed `cpu` times (1 leaves them as they are). */
+function slowedDesktop(cpu) {
+  const { settings } = desktopConfig;
+  return { ...desktopConfig, settings: { ...settings, throttling: { ...settings.throttling, cpuSlowdownMultiplier: cpu } } };
+}
+
+/** The audits one page gets: one per form factor, and repeated runs for the desk on desktop. */
+function auditsFor(path) {
+  return FORM_FACTORS.flatMap((formFactor) => {
+    if (path !== DESK_PAGE || formFactor.name !== 'desktop') return [{ ...formFactor, label: formFactor.name }];
+    return [1, SLOW_CPU].flatMap((cpu) =>
+      Array.from({ length: DESK_RUNS }, (_, run) => ({
+        name: formFactor.name,
+        config: slowedDesktop(cpu),
+        label: `desktop cpu x${cpu} run ${run + 1}`,
+      })),
+    );
+  });
+}
 
 /** Every built case study, so a new project is checked without editing this file. */
 async function pagePaths() {
@@ -65,12 +90,12 @@ const browser = await chromium.launch({
 const failures = [];
 try {
   for (const path of await pagePaths()) {
-    for (const formFactor of FORM_FACTORS) {
+    for (const formFactor of auditsFor(path)) {
       const scores = await audit(`http://localhost:${PORT}${path}`, formFactor);
       const misses = belowBudget(scores, path);
       const row = CATEGORIES.map((id) => `${id} ${scores[id]}`).join('  ');
-      console.info(`${misses.length ? 'FAIL' : 'ok  '}  ${formFactor.name.padEnd(7)} ${path.padEnd(34)} ${row}`);
-      if (misses.length) failures.push(`${formFactor.name} ${path}: ${misses.join(', ')}`);
+      console.info(`${misses.length ? 'FAIL' : 'ok  '}  ${formFactor.label.padEnd(24)} ${path.padEnd(34)} ${row}`);
+      if (misses.length) failures.push(`${formFactor.label} ${path}: ${misses.join(', ')}`);
     }
   }
 } finally {

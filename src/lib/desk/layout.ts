@@ -4,7 +4,7 @@
  * from the desk top, z toward the viewer (geometry.ts). What each object is
  * made of is in models.ts.
  */
-import { add, boundsOf, rotateY, type Box, type Vec3 } from './geometry.ts';
+import { add, boundsOf, rotateY, scale, type Box, type Vec3 } from './geometry.ts';
 import {
   ballParts,
   binParts,
@@ -13,6 +13,7 @@ import {
   LAMP_BULB,
   lampParts,
   laptopParts,
+  laptopScreenCorners,
   leaningBatParts,
   LID_NORMAL,
   notebookParts,
@@ -120,19 +121,25 @@ export function deskObject(id: DeskObjectId): DeskObject {
   return object;
 }
 
-/** The middle of the laptop's screen and the way it faces. */
+/** The middle of the laptop's lid, the way its screen faces, and the corners of the screen's glowing face. */
 export const LAPTOP_SCREEN = {
   centre: add(onLid(0, LAPTOP.lidHeight / 2), LAPTOP_AT),
   normal: LID_NORMAL,
+  corners: laptopScreenCorners().map((corner) => add(corner, LAPTOP_AT)),
 } as const;
 
 /** What the camera centres on: the middle of the laptop's screen. */
 export const FOCUS: Vec3 = LAPTOP_SCREEN.centre;
 
-/** Where the lamp's bulb is, and which way its shade points: the night's light. */
+/**
+ * The night's light: where the lamp's bulb is, which way its shade points, and
+ * the pool, where that line meets the desk: on its front, before the laptop.
+ */
 export const LAMP_LIGHT = (() => {
   const { at, yaw } = deskObject('lamp');
-  return { bulb: add(rotateY(LAMP_BULB, yaw * DEGREE), at), aim: rotateY(LAMP_AIM, yaw * DEGREE) };
+  const bulb = add(rotateY(LAMP_BULB, yaw * DEGREE), at);
+  const aim = rotateY(LAMP_AIM, yaw * DEGREE);
+  return { bulb, aim, pool: add(bulb, scale(aim, bulb[1] / -aim[1])) };
 })();
 
 /** The tour, in Tab order (plan D3). */

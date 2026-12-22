@@ -41,6 +41,24 @@ const SCREEN_SIZE = {
   width: LAPTOP.width - 2 * BEZEL.side,
   height: LAPTOP.lidHeight - BEZEL.top - BEZEL.chin,
 } as const;
+/** The screen's thickness: it stands this far off the lid, its glowing face outermost. */
+const SCREEN_THICKNESS = 0.0012;
+
+/**
+ * The corners of the screen's glowing face in the laptop's frame, in turn
+ * round it from the top left: where the idle glow is laid over the drawing.
+ */
+export function laptopScreenCorners(): Vec3[] {
+  const half = SCREEN_SIZE.width / 2;
+  const bottom = BEZEL.chin;
+  const top = BEZEL.chin + SCREEN_SIZE.height;
+  return [
+    onLid(-half, top, SCREEN_THICKNESS),
+    onLid(half, top, SCREEN_THICKNESS),
+    onLid(half, bottom, SCREEN_THICKNESS),
+    onLid(-half, bottom, SCREEN_THICKNESS),
+  ];
+}
 
 export function laptopParts(): Part[] {
   const { width, baseDepth, baseHeight, lidHeight, lidThickness } = LAPTOP;
@@ -248,8 +266,8 @@ const LAMP = {
   joint: 0.011,
   elbow: [-0.035, 0.2] as const,
   head: [0.125, 0.262] as const,
-  /** The shade points down this many degrees from straight down, toward +x. */
-  shadeLean: 32,
+  /** The shade points this many degrees up from straight down, toward +x: across to the front of the desk. */
+  shadeLean: 60,
   shade: { radiusTop: 0.022, radiusBottom: 0.056, height: 0.075 },
   bulb: 0.016,
 } as const;

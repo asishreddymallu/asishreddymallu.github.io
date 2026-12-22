@@ -2,11 +2,21 @@
  * Puts each desk link over its objects, with the framing the scene's camera
  * uses, and again whenever the stage changes size. The links are the desk's
  * only input surface: the canvas under them never takes the pointer. The
- * poster under the scene moves with it, so its objects sit under the links too.
+ * poster under the scene moves with it, so its objects sit under the links too,
+ * and so does the screen's idle glow, laid over the drawn screen.
  * Each time, it tells the scene the size it placed them for (DESK_SIZE_EVENT),
  * so the camera is framed for that same size and the links stay on what it draws.
  */
-import { deskCamera, project, rectArea, stopRect, type CameraPose, type Rect, type Stage } from '../lib/desk/framing';
+import {
+  deskCamera,
+  project,
+  rectArea,
+  screenPolygon,
+  stopRect,
+  type CameraPose,
+  type Rect,
+  type Stage,
+} from '../lib/desk/framing';
 import { DESK_STOPS, LAMP_LIGHT, type DeskStop } from '../lib/desk/layout';
 import { posterFit, posterKind } from '../lib/desk/poster';
 
@@ -42,16 +52,24 @@ function placePoster(stage: HTMLElement, size: Stage, camera: CameraPose): void 
   stage.style.setProperty('--poster-position', `${left}px ${top}px`);
 }
 
-function place(stage: HTMLElement, nav: HTMLElement, links: readonly HTMLElement[]): void {
+/** Lays the screen's idle glow (src/lib/desk/idle.ts) over the screen the scene draws. */
+function placeGlow(glow: HTMLElement, size: Stage, camera: CameraPose): void {
+  const corners = screenPolygon(camera, size).map(({ x, y }) => `${x}px ${y}px`);
+  glow.style.clipPath = `polygon(${corners.join(', ')})`;
+  glow.dataset['placed'] = '';
+}
+
+function place(stage: HTMLElement, nav: HTMLElement, links: readonly HTMLElement[], glow: HTMLElement | null): void {
   const size = stageSize(stage);
   if (!size) return;
   const camera = deskCamera(size);
   placePoster(stage, size, camera);
+  if (glow) placeGlow(glow, size, camera);
   const placed = links.map((link) => ({ link, rect: stopRect(stopFor(link), camera, size) }));
-  // The lamp's pool of light at night is centred on its bulb.
-  const bulb = project(LAMP_LIGHT.bulb, camera, size);
-  stage.style.setProperty('--lamp-x', `${bulb.x}px`);
-  stage.style.setProperty('--lamp-y', `${bulb.y}px`);
+  // The lamp's pool of light at night is centred where its light lands.
+  const pool = project(LAMP_LIGHT.pool, camera, size);
+  stage.style.setProperty('--lamp-x', `${pool.x}px`);
+  stage.style.setProperty('--lamp-y', `${pool.y}px`);
   // Smaller targets stack above larger ones, so an object inside another's box stays reachable.
   [...placed]
     .sort((a, b) => rectArea(b.rect) - rectArea(a.rect))
@@ -64,5 +82,6 @@ export function placeDeskStops(stage: HTMLElement): void {
   const nav = stage.querySelector<HTMLElement>('[data-desk-stops]');
   if (!nav) return;
   const links = [...nav.querySelectorAll<HTMLElement>('[data-stop]')];
-  new ResizeObserver(() => place(stage, nav, links)).observe(stage);
+  const glow = stage.querySelector<HTMLElement>('[data-desk-glow]');
+  new ResizeObserver(() => place(stage, nav, links, glow)).observe(stage);
 }

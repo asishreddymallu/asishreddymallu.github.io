@@ -5,7 +5,8 @@
  */
 import { gzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-import { IDLE_FPS } from '../../src/lib/desk/idle';
+import { deskCamera, screenPolygon } from '../../src/lib/desk/framing';
+import { GLOW_WAVES } from '../../src/lib/desk/idle';
 import { networkIdle, scriptsOf, threeScripts } from './page-scripts';
 
 /** Gzipped JavaScript the desk may add on top of what the Quick view loads (plan, Phase 3). */
@@ -22,12 +23,23 @@ const COUNT_MS = 2000;
 const FIRST_VISIT_BUDGET_BYTES = 1_500_000;
 /** What the host compresses on the way (GitHub Pages gzips text). */
 const COMPRESSED_TYPES = ['text/', 'javascript', 'json', 'svg', 'xml'];
-/** The idle ticker and the screen's refresh need not line up with the ends of a count. */
-const FRAME_SLACK = 2;
 /** Long enough for the first frames, a spring or a last redraw to finish before counting. */
 const SETTLE_MS = 600;
+/** Layout rounds to fractions of a pixel. */
+const LAYOUT_SLACK_PX = 1;
+/**
+ * The longest task the desk may run while it starts, on the test machine: the
+ * scene is built, its shaders compiled and its first frame drawn in separate
+ * short tasks, and the page never waits inside one for the GPU (plan, Phase 4a).
+ */
+const STARTUP_TASK_BUDGET_MS = 100;
 
 type CountingWindow = Window & { deskFrames?: number };
+interface LongTask {
+  readonly start: number;
+  readonly duration: number;
+}
+type LongTaskWindow = Window & { longTasks?: LongTask[] };
 
 const deskReady = (page: Page) =>
   expect(page.locator('[data-desk]')).toHaveAttribute('data-desk-state', 'ready');
@@ -50,6 +62,15 @@ function countDeskFrames(): void {
     }
     clear.call(this, mask);
   };
+}
+
+/** Records every long task (over 50 ms) the page runs, as an init script. */
+function recordLongTasks(): void {
+  const tasks: LongTask[] = [];
+  (window as LongTaskWindow).longTasks = tasks;
+  new PerformanceObserver((list) => {
+    for (const { startTime, duration } of list.getEntries()) tasks.push({ start: startTime, duration });
+  }).observe({ type: 'longtask', buffered: true });
 }
 
 /** Bytes a visit to `path` transfers once settled, with text compressed as the host does. */
@@ -109,6 +130,44 @@ test.describe('on a desktop', () => {
   });
 });
 
+test.describe('how the desk starts', () => {
+  test.skip(({ isMobile }) => isMobile, ON_PHONES_THE_POSTER_STAYS);
+
+  // The poster shows while the scene starts: its shaders are compiled and its first frame drawn
+  // while the canvas is still hidden, and the GPU is waited on between tasks, never in one (mount.tsx).
+  test(`in tasks of at most ${STARTUP_TASK_BUDGET_MS} ms, from its 3D code loading to the scene showing`, async ({
+    page,
+  }) => {
+    await page.addInitScript(recordLongTasks);
+    const scripts = await scriptsOf(page, '/', async (opened) => {
+      await deskReady(opened);
+      await opened.waitForTimeout(SETTLE_MS);
+    });
+    const three = threeScripts(scripts);
+    const { loadingFrom, tasks } = await page.evaluate(
+      (paths) => ({
+        loadingFrom: Math.min(
+          ...performance
+            .getEntriesByType('resource')
+            .filter(({ name }) => paths.includes(new URL(name).pathname))
+            .map(({ startTime }) => startTime),
+        ),
+        tasks: (window as LongTaskWindow).longTasks ?? [],
+      }),
+      three,
+    );
+    const starting = tasks.filter(({ start }) => start >= loadingFrom);
+    await test.info().attach('desk-startup.json', {
+      body: JSON.stringify({ loadingFrom, starting }, null, 2),
+      contentType: 'application/json',
+    });
+    expect(three.length, 'the desk loads its 3D code').toBeGreaterThan(0);
+    expect(starting.filter(({ duration }) => duration > STARTUP_TASK_BUDGET_MS), JSON.stringify(starting)).toEqual(
+      [],
+    );
+  });
+});
+
 test(`a first visit to / transfers at most ${FIRST_VISIT_BUDGET_BYTES / 1_000_000} MB`, async ({ page, isMobile }) => {
   const bytes = await bytesOfVisit(page, '/', isMobile ? networkIdle : deskReady);
   test.info().annotations.push({ type: 'first visit', description: `${bytes} B` });
@@ -118,11 +177,10 @@ test(`a first visit to / transfers at most ${FIRST_VISIT_BUDGET_BYTES / 1_000_00
 test.describe('how often the desk draws', () => {
   test.skip(({ isMobile }) => isMobile, ON_PHONES_THE_POSTER_STAYS);
 
-  test(`at most ${IDLE_FPS} frames a second while idle, for the screen's glow`, async ({ page }) => {
+  // The screen's glow drifts in CSS on the compositor (src/lib/desk/idle.ts), so an idle desk draws nothing.
+  test('not at all while idle', async ({ page }) => {
     await openDesk(page);
-    const frames = await framesIn(page, COUNT_MS);
-    expect(frames, 'the glow drifts').toBeGreaterThan(0);
-    expect(frames).toBeLessThanOrEqual((IDLE_FPS * COUNT_MS) / 1000 + FRAME_SLACK);
+    expect(await framesIn(page, COUNT_MS)).toBe(0);
   });
 
   test('not at all while idle with reduced motion', async ({ page }) => {
@@ -162,6 +220,37 @@ test.describe('how often the desk draws', () => {
     await page.setViewportSize({ width: 1440, height: viewport.height });
     await page.waitForTimeout(COUNT_MS);
     expect((await drawn()) - before).toBe(1);
+  });
+
+  test('while the screen glow drifts over the drawn screen, one CSS wave per layer', async ({ page }) => {
+    await openDesk(page);
+    const glow = page.locator('[data-desk-glow]');
+    await expect(glow).toBeVisible();
+    const { stage, clip, running } = await glow.evaluate((element) => {
+      const box = element.closest('[data-desk]')?.getBoundingClientRect();
+      return {
+        stage: { width: box?.width ?? 0, height: box?.height ?? 0 },
+        clip: getComputedStyle(element).clipPath,
+        running: element.getAnimations({ subtree: true }).filter(({ playState }) => playState === 'running').length,
+      };
+    });
+    const corners = [...clip.matchAll(/(-?[\d.]+)px (-?[\d.]+)px/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
+    const want = screenPolygon(deskCamera(stage), stage);
+    expect(corners).toHaveLength(want.length);
+    want.forEach((point, i) => {
+      expect(Math.abs((corners[i]?.x ?? NaN) - point.x), `corner ${i} x`).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+      expect(Math.abs((corners[i]?.y ?? NaN) - point.y), `corner ${i} y`).toBeLessThanOrEqual(LAYOUT_SLACK_PX);
+    });
+    expect(running).toBe(GLOW_WAVES.length);
+  });
+
+  test('and the glow stands still with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openDesk(page);
+    const running = await page
+      .locator('[data-desk-glow]')
+      .evaluate((element) => element.getAnimations({ subtree: true }).filter(({ playState }) => playState === 'running').length);
+    expect(running).toBe(0);
   });
 
   test(`at no more than ${MAX_DPR} device pixels per CSS pixel`, async ({ browser }) => {

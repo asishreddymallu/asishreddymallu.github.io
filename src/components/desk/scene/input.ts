@@ -10,8 +10,6 @@ export interface DeskInput {
   readonly hover: DeskHover | null;
   /** Where the pointer is on the stage, in CSS pixels, while it is over the stage. */
   readonly pointer: Pointer | null;
-  /** The laptop screen's brightness, as a share of full (src/lib/desk/idle.ts). */
-  readonly flicker: number;
 }
 
 export interface DeskInputStore {
@@ -21,7 +19,7 @@ export interface DeskInputStore {
 }
 
 export function createDeskInput(requestFrame: () => void, initial: Partial<DeskInput> = {}): DeskInputStore {
-  let current: DeskInput = { hover: null, pointer: null, flicker: 1, ...initial };
+  let current: DeskInput = { hover: null, pointer: null, ...initial };
   return {
     read: () => current,
     update: (change, redraw = true) => {

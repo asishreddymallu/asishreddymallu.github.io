@@ -7,7 +7,7 @@
  * buffers are freed when the desk changes size.
  */
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   Color,
   Mesh,
@@ -115,6 +115,20 @@ function blurInto(gl: WebGLRenderer, kit: ShadowKit, from: WebGLRenderTarget, to
   gl.render(kit.quad, kit.camera);
 }
 
+/**
+ * Compiles the shadow's shaders for the buffers they draw into, as soon as it
+ * is made, so the GPU builds them before the shadow is first drawn and drawing
+ * never waits for them (mount.tsx). The depth pass draws every object with one
+ * material, lit as the scene is, so one stand-in object compiles it.
+ */
+function compileKit(gl: WebGLRenderer, scene: Scene, kit: ShadowKit): void {
+  const target = gl.getRenderTarget();
+  gl.setRenderTarget(kit.map);
+  gl.compile(new Mesh(kit.plane, kit.depth), kit.camera, scene);
+  gl.compile(kit.quad, kit.camera);
+  gl.setRenderTarget(target);
+}
+
 /** Renders the shadow map: every object but the shadow itself, then two blurs. */
 function drawShadow(gl: WebGLRenderer, scene: Scene, kit: ShadowKit, shadow: Object3D): void {
   const { background, overrideMaterial } = scene;
@@ -153,6 +167,8 @@ export function DeskShadow({ slab, colour, opacity }: DeskShadowProps) {
   const z = (slab.min[2] + slab.max[2]) / 2;
   const kit = useMemo(() => createKit(width, depth, x, z), [width, depth, x, z]);
   useEffect(() => () => disposeKit(kit), [kit]);
+  // Once the scene is put together, lights and all, before any frame is drawn.
+  useLayoutEffect(() => compileKit(gl, scene, kit), [gl, scene, kit]);
   const shadow = useRef<Mesh>(null);
   const drawn = useRef<ShadowKit | null>(null);
 

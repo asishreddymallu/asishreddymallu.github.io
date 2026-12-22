@@ -195,4 +195,4 @@ function placementFor(kind: PosterKind, stage: Stage): PosterPlacement {
  * measured: fitted to an upright tablet, within 1.4% of posterFit on every
  * stage the phone poster is shown on, and covering it.
  */
-export const PHONE_POSTER_ON_DESK: PosterPlacement = placementFor('phone', UPRIGHT_TABLET_STAGE);
+export const PHONE_POSTER_ON_DESK: PosterPlacement = /* @__PURE__ */ placementFor('phone', UPRIGHT_TABLET_STAGE);

@@ -90,7 +90,7 @@ Recompose, don't shrink. On phones (< 768 px):
 
 ## 7. Performance and accessibility budgets
 
-- Lighthouse ≥ 95 for performance and accessibility on the Quick view; ≥ 85 performance on the 3D view.
+- Lighthouse ≥ 95 for performance and accessibility on the Quick view; ≥ 92 performance on the 3D view (desktop, 3 consecutive runs at full CPU speed and 3 on a CPU twice as slow).
 - Initial load ≤ 1.5 MB. The 3D scene lazy-loads after a static poster image of the desk is shown.
 - Models: stylised low-poly, glTF with meshopt/Draco compression, baked lighting where possible.
 - Every object is reachable by keyboard (Tab order follows the tour), has an accessible name, and its panel is a proper dialog.

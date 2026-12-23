@@ -9,6 +9,22 @@ import { tourCopy } from '../data/tour';
 import { deskCamera, stopRect, type Rect, type Stage } from './desk/framing';
 import { DESK_STOPS, type DeskStop } from './desk/layout';
 import { panelLayout, stopOf, type PanelId } from './desk/panels';
+import { rankShort, rankTitle, type CodeforcesRank } from './live-numbers';
+
+/** Where a caption names the best Codeforces rank (src/data/tour.ts). */
+const CODEFORCES = '{codeforces}';
+/** The longest sentence a card or a shelf frame holds, in characters. */
+const SENTENCE_MAX = 70;
+
+/**
+ * `caption` with the best Codeforces rank written in: in full, or as players
+ * shorten it where the full name would make a sentence too long.
+ */
+export function fillCaption(caption: string, maxRank: CodeforcesRank): string {
+  const full = caption.replaceAll(CODEFORCES, `Codeforces ${rankTitle(maxRank)}`);
+  const fits = full.split(/(?<=[.!?])\s+/).every((sentence) => sentence.length <= SENTENCE_MAX);
+  return fits ? full : caption.replaceAll(CODEFORCES, `Codeforces ${rankShort(maxRank)}`);
+}
 
 /** One stop on the tour. */
 export interface TourStep {

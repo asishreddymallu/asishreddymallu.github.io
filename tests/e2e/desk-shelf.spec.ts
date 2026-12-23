@@ -9,6 +9,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shelfCopy } from '../../src/data/shelf';
 import { stopOf } from '../../src/lib/desk/panels';
+import { fillCaption } from '../../src/lib/tour';
+import { CODEFORCES } from './live-numbers';
 import { networkIdle } from './page-scripts';
 
 const PHONES_ONLY = 'The shelf is for phones; tablets and desktops get the live desk';
@@ -166,7 +168,7 @@ test.describe('on a phone', () => {
       await expect(frame.locator('[data-shelf-name]')).toHaveText(name);
       await expect(frame.getByRole('heading')).toHaveCount(0);
       await expect(frame.locator('[data-shelf-count]')).toHaveText(`${index + 1} of ${shelfCopy.length}`);
-      await expect(frame.getByText(caption, { exact: true })).toBeVisible();
+      await expect(frame.getByText(fillCaption(caption, CODEFORCES.maxRank), { exact: true })).toBeVisible();
       const open = frame.getByRole('link', { name: `Open ${stopOf(panel).label}` });
       await expect(open).toBeVisible();
       await expect(open).toHaveAttribute('href', `#${panel}`);

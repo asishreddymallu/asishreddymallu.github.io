@@ -1,5 +1,8 @@
 ---
 import { getAchievements } from '../../lib/astro/collections';
+import { liveNumbers } from '../../lib/astro/live-numbers';
+import { codeforcesDetail, codeforcesTitle, formatAsOf } from '../../lib/live-numbers';
+import { ROLL_MS, stripsFromZero } from '../../lib/odometer';
 import type { Achievement } from '../../lib/schemas';
 import Section from './Section.astro';
 
@@ -16,29 +19,171 @@ const KIND_LABELS: Record<Achievement['kind'], string> = {
 
 const { index } = Astro.props;
 const achievements = await getAchievements();
+const { codeforces } = liveNumbers();
+
+/** What a row says: its own words, or the live numbers' when it takes them (DESIGN.md §1). */
+function wordsOf(data: Achievement) {
+  if (data.live !== 'codeforces') return { title: data.title, detail: data.detail, asOf: null };
+  return { title: codeforcesTitle(codeforces), detail: codeforcesDetail(codeforces), asOf: codeforces.fetchedAt };
+}
 ---
 
 <Section id="achievements" title="Achievements" index={index}>
   <ol class="rows">
     {
-      achievements.map(({ data }) => (
-        <li class="row">
-          <p class="row-meta mono">
-            <span>{KIND_LABELS[data.kind]}</span>
-            {data.year && <span>{data.year}</span>}
-          </p>
-          <div class="row-body">
-            <h3>{data.href ? <a href={data.href}>{data.title}</a> : data.title}</h3>
-            {data.detail && <p>{data.detail}</p>}
-          </div>
-        </li>
-      ))
+      achievements.map(({ data }) => {
+        const { title, detail, asOf } = wordsOf(data);
+        return (
+          <li class="row">
+            <p class="row-meta mono">
+              <span>{KIND_LABELS[data.kind]}</span>
+              {data.year && <span>{data.year}</span>}
+            </p>
+            <div class="row-body">
+              <h3>{data.href ? <a href={data.href}>{title}</a> : title}</h3>
+              {typeof detail === 'string' && <p>{detail}</p>}
+              {Array.isArray(detail) && (
+                <div class="live">
+                  <p>
+                    {detail.map((part) =>
+                      typeof part === 'number' ? (
+                        <span class="figure" data-odometer>
+                          {part}
+                          <span class="odometer-wheels" aria-hidden="true" style={`--roll:${ROLL_MS}ms`}>
+                            {(stripsFromZero(String(part)) ?? []).map(({ digits, shiftPercent, delayMs }) => (
+                              <span class="odometer-wheel">
+                                <span
+                                  class="odometer-strip"
+                                  data-digits={digits.join('\n')}
+                                  style={`--shift:${shiftPercent}%;--delay:${delayMs}ms`}
+                                />
+                              </span>
+                            ))}
+                          </span>
+                        </span>
+                      ) : (
+                        part
+                      ),
+                    )}
+                  </p>
+                  {asOf && (
+                    <p class="as-of mono">
+                      as of <time datetime={asOf}>{formatAsOf(asOf)}</time>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </li>
+        );
+      })
     }
   </ol>
 </Section>
 
+<script>
+  /*
+   * Says when each live number rolls like an odometer (DESIGN.md §5): once, as
+   * half of it comes into view. Its wheels are drawn at build time and roll
+   * with CSS. A number showing as the page starts stays still, as does every
+   * number under reduced motion or without this script; any other waits with
+   * its wheels at 0 until it rolls, and they go once they land.
+   */
+  const VISIBLE = 0.5;
+  const numbers = document.querySelectorAll('[data-odometer]');
+
+  if (numbers.length > 0 && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const reported = new WeakSet<Element>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting, intersectionRatio } of entries) {
+          if (!reported.has(target)) {
+            reported.add(target);
+            if (isIntersecting) observer.unobserve(target);
+            else target.classList.add('is-waiting');
+          } else if (intersectionRatio >= VISIBLE) {
+            observer.unobserve(target);
+            target.classList.add('is-rolling');
+            const settle = () => target.classList.remove('is-waiting', 'is-rolling');
+            Promise.all(target.getAnimations({ subtree: true }).map(({ finished }) => finished)).then(settle, settle);
+          }
+        }
+      },
+      { threshold: [0, VISIBLE] },
+    );
+    for (const number of numbers) observer.observe(number);
+  }
+</script>
+
 <style>
   h3 {
     font-size: 1.25rem;
+  }
+
+  /* Live numbers stand out by weight, not by a second typeface: Manrope bold, digits all one width. */
+  .figure {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .as-of {
+    margin-top: var(--space-1);
+    color: var(--muted);
+  }
+
+  /*
+   * The odometer: a number's wheels, one per digit, each a strip of the digits
+   * it passes on the way up from 0, one line of it showing at a time. They are
+   * hidden until the script says the number waits (.is-waiting): then its own
+   * text keeps its place, unseen, under the wheels at 0, which roll up
+   * (.is-rolling) and go once they land.
+   */
+  [data-odometer] {
+    position: relative;
+    display: inline-block;
+  }
+
+  /* On screen only: a page printed or saved as a PDF shows every number as it is. */
+  @media screen {
+    .is-waiting {
+      -webkit-text-fill-color: transparent;
+    }
+
+    .is-waiting .odometer-wheels {
+      display: flex;
+    }
+  }
+
+  .odometer-wheels {
+    position: absolute;
+    inset: 0;
+    display: none;
+    -webkit-text-fill-color: currentColor;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .odometer-wheel {
+    overflow: hidden;
+  }
+
+  .odometer-strip {
+    display: block;
+    white-space: pre;
+  }
+
+  /* A wheel's digits, one a line, are generated content: never part of the page's text. */
+  .odometer-strip::before {
+    content: attr(data-digits);
+  }
+
+  .is-rolling .odometer-strip {
+    animation: odometer-roll var(--roll) var(--ease-out) var(--delay) both;
+  }
+
+  @keyframes odometer-roll {
+    to {
+      transform: translateY(var(--shift));
+    }
   }
 </style>

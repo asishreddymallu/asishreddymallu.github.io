@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { parse } from 'yaml';
+import { codeforcesDetail, codeforcesTitle } from '../../src/lib/live-numbers';
+import { CODEFORCES } from './live-numbers';
 import { caseStudyPath, draftProjects as drafts, publishedProjects as published } from './projects';
 
 // ---- Content the page must show, read straight from the source files ----
@@ -79,9 +81,10 @@ test.describe('/quick', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(first?.title ?? '');
   });
 
-  test('shows the achievements from DESIGN.md', async ({ page }) => {
+  test('shows the achievements from DESIGN.md, the Codeforces one from the committed live numbers', async ({ page }) => {
     const section = page.getByRole('region', { name: 'Achievements' });
-    for (const text of ['All India Rank 673', 'All India Rank 1233', 'Codeforces Expert', 'Maximum rating 1683, handle Asish_Uchiha', 'Handball Nationals']) {
+    const codeforces = [codeforcesTitle(CODEFORCES), codeforcesDetail(CODEFORCES).join('')];
+    for (const text of ['All India Rank 673', 'All India Rank 1233', ...codeforces, 'Handball Nationals']) {
       await expect(section.getByText(text)).toBeVisible();
     }
   });

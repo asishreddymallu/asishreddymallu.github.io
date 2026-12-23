@@ -14,6 +14,8 @@
  * frame comes near (src/scripts/desk-shelf.ts); the first is preloaded by DeskMode.astro.
  */
 import { shelfCopy } from '../../data/shelf';
+import { liveNumbers } from '../../lib/astro/live-numbers';
+import { fillCaption } from '../../lib/tour';
 import { stopOf, type PanelId } from '../../lib/desk/panels';
 import { SHELF_STILL_SIZES, shelfStillPath, shelfStillSrcset } from '../../lib/desk/shelf';
 import { TILT_MAX_PX } from '../../lib/desk/tilt';
@@ -30,7 +32,12 @@ const FIRST_SECTION = '#about';
 
 const srcset = (panel: PanelId, theme: Theme, format: PosterFormat) =>
   shelfStillSrcset(panel, theme, format, withBase);
-const frames = shelfCopy.map((copy) => ({ ...copy, label: stopOf(copy.panel).label }));
+const { maxRank } = liveNumbers().codeforces;
+const frames = shelfCopy.map((copy) => ({
+  ...copy,
+  caption: fillCaption(copy.caption, maxRank),
+  label: stopOf(copy.panel).label,
+}));
 ---
 
 <section class="shelf" aria-label="On the desk" data-shelf style={`--tilt-room: ${TILT_MAX_PX}px`}>

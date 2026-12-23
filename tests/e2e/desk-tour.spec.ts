@@ -11,9 +11,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { FLIGHT_BACK_MS, FLIGHT_OUT_MS } from '../../src/lib/desk/flight';
 import { deskCamera, stopRect } from '../../src/lib/desk/framing';
 import { panelCamera } from '../../src/lib/desk/panels';
-import { cardRect, PILL, TOUR_STEPS, tourControls, tourLabel } from '../../src/lib/tour';
+import { cardRect, fillCaption, PILL, TOUR_STEPS, tourControls, tourLabel } from '../../src/lib/tour';
 import { THEMES } from '../../src/lib/theme';
 import { axeViolations, boxOf, flightAfter, logDesk, logOf, openDesk, overlap, stage, still } from './desk-log';
+import { CODEFORCES } from './live-numbers';
 
 const ON_PHONES_THE_POSTER_STAYS = 'Phones get the poster until the mobile shelf (Phase 7)';
 const PHONES_ONLY = 'Tablets and desktops get the live desk';
@@ -174,7 +175,7 @@ test.describe('on a desktop', () => {
     for (const [index, current] of TOUR_STEPS.entries()) {
       await expect(tour(page)).toHaveAccessibleName(current.name);
       await expect(tour(page).getByText(tourLabel(index), { exact: true })).toBeVisible();
-      await expect(tour(page).getByText(current.caption, { exact: true })).toBeVisible();
+      await expect(tour(page).getByText(fillCaption(current.caption, CODEFORCES.maxRank), { exact: true })).toBeVisible();
       await expect(stage(page)).toHaveAttribute('data-desk-panel', String(current.stopIndex));
       await page.waitForTimeout(FLIGHT_OUT_MS);
       await still(page);

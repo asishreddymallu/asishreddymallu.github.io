@@ -33,6 +33,15 @@ interface Placed {
   readonly top: number;
 }
 
+/** Each step's sentence as the page wrote it, with the live numbers' rank in (DeskTour.astro). */
+function captionsOf(dialog: HTMLElement): readonly string[] {
+  const captions: unknown = JSON.parse(dialog.dataset.tourCaptions ?? '[]');
+  if (!Array.isArray(captions) || captions.length !== TOUR_STEPS.length || !captions.every((text) => typeof text === 'string')) {
+    throw new Error('The tour card has no sentence for each step (data-tour-captions).');
+  }
+  return captions as string[];
+}
+
 export function watchDeskTour(stage: HTMLElement): void {
   const pill = stage.querySelector<HTMLElement>('[data-desk-tour-start]');
   const dialog = stage.querySelector<HTMLDialogElement>('dialog[data-desk-tour]');
@@ -49,6 +58,7 @@ export function watchDeskTour(stage: HTMLElement): void {
   const contact = part('contact');
   if (!pill || !dialog || !story || !count || !title || !caption) return;
   if (!opener || !openLabel || !back || !next || !skip || !contact) return;
+  const captions = captionsOf(dialog);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const easeOut = () => getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out';
   const hidden: Keyframe = { opacity: 0, transform: `scale(${GROWN_FROM})` };
@@ -104,7 +114,7 @@ export function watchDeskTour(stage: HTMLElement): void {
     index = to;
     count.textContent = tourLabel(to);
     title.textContent = step.name;
-    caption.textContent = step.caption;
+    caption.textContent = captions[to] ?? '';
     openLabel.textContent = controls.open;
     next.textContent = controls.next;
     back.hidden = !controls.back;

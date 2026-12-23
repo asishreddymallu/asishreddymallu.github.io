@@ -24,7 +24,7 @@ const onDesk = Astro.url.pathname === withBase('/');
 </script>
 
 <style>
-  /* One row where there is room; on the narrowest phones the tools wrap below the name. */
+  /* One row, phones included (the lamp button shrinks to its icon below 30rem); wrapping is only a fallback for a very large text size. */
   .topbar {
     display: flex;
     flex-wrap: wrap;
@@ -80,5 +80,29 @@ const onDesk = Astro.url.pathname === withBase('/');
   :global([data-theme='dark']) .when-light,
   :global([data-theme='light']) .when-dark {
     display: none;
+  }
+
+  /*
+   * On a phone (DESIGN.md §6) the lamp button keeps only its icon, a 44 px
+   * square, so the name and the tools fit on one row; its words stay as its
+   * accessible name, out of sight (base.css's visually-hidden, inlined here
+   * because a class on the spans would hide them on every screen).
+   */
+  @media (max-width: 29.99rem) {
+    .theme-toggle {
+      justify-content: center;
+      width: 44px;
+      padding: 0;
+    }
+
+    .theme-toggle > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 </style>

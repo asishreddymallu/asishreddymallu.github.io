@@ -4,8 +4,8 @@ const PORT = 4321;
 const isCI = Boolean(process.env['CI']);
 /** Timing budgets on a throttled CPU: they run alone, after the rest, so no other test shares the CPU. */
 const SLOW_CPU = /desk-slow-cpu\.spec\.ts/;
-/** What a phone does in Safari's engine too: the shelf, its sheet and tilt, and switching modes. */
-const ON_WEBKIT = /desk-(shelf|sheet|tilt|mode)\.spec\.ts/;
+/** What a phone does in Safari's engine too: the shelf, its sheet and tilt, switching modes, and the first screen's fit. */
+const ON_WEBKIT = /(desk-(shelf|sheet|tilt|mode)|phone-fit)\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'tests/e2e',

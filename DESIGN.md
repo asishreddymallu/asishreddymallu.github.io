@@ -24,7 +24,7 @@ each one becomes a new window on the laptop's screen, with its sticker chip.
 | **Desk lamp** | Theme toggle | Click the lamp: light ↔ dark. The new theme spreads from the lamp like ink (dark-mode wipe). |
 | **Paper ball + bin** | Easter egg | Flick paper balls into the bin (spring physics, score counter). Never on the main path. |
 
-**Guided tour:** a "Take the tour" button flies the camera object to object (≈5 stops, skippable, `Esc` exits).
+**Guided tour:** a small secondary pill, "Take the tour →", sits at the bottom centre of the live desk (not in the hero, which keeps Résumé and Get in touch only). It shows once the desk is ready and while no panel or tour is open, and stays clear of every object's hit area. It flies the camera through five stops in a fixed order: laptop, notebook, trophy shelf, calendar, bat and ball. Each stop has a caption card (a sentence or two, `src/data/tour.ts`) in the column the object's panel would take, with "2 of 5", Back, Next, Skip tour and an Open that grows the object's panel into the same view. The last card ends with Finish and a "Get in touch" link that opens the Contact panel. `Esc` and Skip end it, ← and → step, focus stays in the card, nothing advances by itself, and it ends back at the home view with focus on the pill.
 
 **Quick view:** a toggle in the top bar, also at `/quick`. Plain HTML with the same content, same type and colours, no WebGL. This is what search engines and no-JS visitors get.
 
@@ -77,7 +77,7 @@ Follow the **Rules for Claude** in `CLAUDE.md` (durations, easing, scale 0.97, s
 | Hover on object | Object lifts 4–6 px with a soft spring, cursor-origin glow, label tooltip (first tooltip delayed, the rest instant). |
 | Open object | Camera eases to the object (≈ 700 ms, ease-in-out, along an arc); panel opens from the object's screen position (origin awareness). |
 | Close | Reverse, 20% faster. `Esc` and a visible close button always work. |
-| Theme | Lamp click → ink wipe from the lamp. |
+| Theme | Lamp click (or the top bar's switch) → the new theme spreads from that control as a circle, ≈ 500 ms ease-out, a view transition. The desk's lighting is drawn once inside it, so the wipe never shows two themes. Reduced motion, or no view transitions: an instant swap. |
 | Numbers | Odometer roll, once, when visible. |
 | Idle | Very slow ambient motion only (steam from a mug, screen flicker). Nothing loops fast. |
 

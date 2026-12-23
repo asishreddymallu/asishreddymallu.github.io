@@ -151,7 +151,8 @@ test.describe('on a desktop', () => {
 
   test('makes each object but the lamp a button that opens the panel', async ({ page }) => {
     await page.goto('/');
-    const panelId = await page.locator('dialog').getAttribute('id');
+    // The panel's dialog: the tour's card is a dialog of its own (desk-tour.spec.ts).
+    const panelId = await page.locator('dialog[data-desk-dialog]').getAttribute('id');
     expect(panelId).toBeTruthy();
     for (const stop of DESK_STOPS) {
       const button = objectButton(page, stop.label);

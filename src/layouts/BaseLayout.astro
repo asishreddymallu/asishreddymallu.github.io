@@ -1,10 +1,8 @@
 ---
-import '@fontsource-variable/manrope';
-import '@fontsource-variable/fraunces/full.css';
-import '@fontsource-variable/jetbrains-mono';
+import '../styles/fonts.css';
 import '../styles/tokens.css';
 import '../styles/base.css';
-import manropeLatin from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
+import manrope from '../assets/fonts/manrope.woff2?url';
 import { THEME_STORAGE_KEY } from '../lib/theme';
 import { absoluteUrl } from '../lib/seo';
 import { withBase } from '../lib/url';
@@ -64,7 +62,8 @@ const ogImage = absoluteUrl(og.path, site, base);
     <link rel="icon" type="image/png" href={withBase('favicon.png')} />
     <link rel="apple-touch-icon" sizes="180x180" href={withBase('apple-touch-icon.png')} />
     <link rel="sitemap" href={withBase('sitemap-index.xml')} />
-    <link rel="preload" href={manropeLatin} as="font" type="font/woff2" crossorigin />
+    <!-- The body's font, on every first screen (src/lib/fonts.ts); the others load as the page sets them. -->
+    <link rel="preload" href={manrope} as="font" type="font/woff2" crossorigin />
     <!-- Set the theme before first paint. Mirrors resolveTheme() in src/lib/theme.ts. -->
     <script is:inline define:vars={{ key: THEME_STORAGE_KEY }}>
       let stored = null;

@@ -1,7 +1,7 @@
 /**
  * The desk's posters: still renders of the scene that stand in for it until
- * its first frame is drawn, and on phones in its place. They are drawn by
- * scripts/generate-desk-posters.mjs and committed to public/desk/.
+ * its first frame is drawn (phones show the shelf's stills instead, shelf.ts).
+ * They are drawn by scripts/generate-desk-posters.mjs and committed to public/desk/.
  *
  * The desktop poster is drawn on a 2.4:1 stage. Every landscape stage from
  * 16:10 to 2.4:1 frames the desk with the same camera (framing.ts), so there
@@ -169,12 +169,6 @@ function cutAtTop(kind: PosterKind): string {
 export const DESK_POSTER_COVER: PosterPlacement = {
   size: `auto ${(100 * posterFileSize('desk').height) / DESK_POSTER.height}%`,
   position: cutAtTop('desk'),
-};
-
-/** Where the phone poster goes in its 4:3 box on a phone: its cut fills the box. */
-export const PHONE_POSTER_COVER: PosterPlacement = {
-  size: `${(100 * posterFileSize('phone').width) / PHONE_POSTER.width}% auto`,
-  position: cutAtTop('phone'),
 };
 
 /** An upright tablet's stage, held to its height ratio: the shape the phone poster's placement on the desk is fitted to. */

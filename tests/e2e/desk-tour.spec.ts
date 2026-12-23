@@ -461,9 +461,9 @@ test.describe('on a desktop', () => {
 test.describe('on a phone', () => {
   test.skip(({ isMobile }) => !isMobile, PHONES_ONLY);
 
-  test('offers no tour: the poster stays, with no pill', async ({ page }) => {
+  test('offers no tour on the shelf: no pill', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('data-desk-mode', 'poster');
+    await expect(page.locator('html')).toHaveAttribute('data-desk-mode', 'shelf');
     await expect(pill(page)).toBeHidden();
     await expect(tour(page)).toBeHidden();
   });

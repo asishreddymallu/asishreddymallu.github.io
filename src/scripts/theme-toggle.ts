@@ -9,11 +9,9 @@
  * until the visitor makes a choice.
  */
 import { nextTheme, parseTheme, THEME_STORAGE_KEY, type Theme } from '../lib/theme';
-import { shouldWipe, wipeOrigin, wipeVars } from '../lib/theme-wipe';
+import { shouldWipe, WIPE_CLASS, wipeOrigin, wipeVars } from '../lib/theme-wipe';
 import { DESK_THEME_DRAWN_EVENT } from './desk-theme-event';
 
-/** On <html> while a wipe plays; base.css draws the wipe only then. */
-const WIPE_CLASS = 'theme-wipe';
 /** The longest the wipe waits for the scene: it draws in the task that changes the theme, so this only guards a scene that never answers. */
 const SCENE_WAIT_MS = 150;
 
@@ -62,10 +60,14 @@ function save(theme: Theme): void {
   }
 }
 
-/** Resolves once the desk scene has drawn the theme just applied, or at once where there is no live scene. */
+/**
+ * Resolves once the desk scene has drawn the theme just applied, or at once where there is no live
+ * scene: none was started, or the page is on the shelf, where the scene is hidden and draws nothing.
+ */
 function sceneDrawn(): Promise<void> {
   const stage = document.querySelector<HTMLElement>('[data-desk]');
-  if (stage?.dataset['deskState'] !== 'ready') return Promise.resolve();
+  const onDesk = document.documentElement.dataset['deskMode'] === 'desk';
+  if (!onDesk || stage?.dataset['deskState'] !== 'ready') return Promise.resolve();
   return new Promise((resolve) => {
     const done = () => {
       clearTimeout(timer);

@@ -33,8 +33,8 @@ jobs:
       - run: npm ci
       - name: Unit tests with coverage
         run: npm run test:coverage
-      - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium and WebKit for Playwright
+        run: npx playwright install --with-deps chromium webkit
       - name: End-to-end tests (builds the site first)
         run: npm run test:e2e
       - name: Keep the Playwright report on failure

@@ -11,10 +11,12 @@
  * The page is held still and focus stays in the card while it is open. With
  * reduced motion the card comes and goes at once, and the scene cuts.
  */
+import type { DeskMode } from '../lib/desk/capabilities';
 import { PANEL_GROW_MS, PANEL_SHRINK_MS, type PanelId } from '../lib/desk/panels';
 import { cardRect, moveTour, pillClear, TOUR_STEPS, tourControls, tourLabel, type TourMove } from '../lib/tour';
 import { lockPage, unlockPage } from './desk-page-lock';
 import { announcePanel, DESK_OPEN_PANEL_EVENT, readPanel, type DeskOpenRequest } from './desk-panel-event';
+import { DESK_MODE_EVENT } from './desk-mode-watch';
 import { DESK_SIZE_EVENT, stageSize } from './desk-stops';
 import { jumpToTop } from './smooth-scroll';
 
@@ -252,4 +254,12 @@ export function watchDeskTour(stage: HTMLElement): void {
   new MutationObserver(() => {
     if (active && stage.dataset['deskState'] !== 'ready') end(false);
   }).observe(stage, { attributes: true, attributeFilter: ['data-desk-state'] });
+
+  // The window narrowed to a phone's, or a phone turned on its side: the desk is hidden, so the tour
+  // ends at once, with no flight home, and focus is not sent to the pill the shelf hides.
+  document.addEventListener(DESK_MODE_EVENT, (event) => {
+    if (!active || (event as CustomEvent<DeskMode>).detail === 'desk') return;
+    announcePanel(stage, null);
+    finish(false);
+  });
 }

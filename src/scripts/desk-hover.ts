@@ -9,9 +9,13 @@
  */
 import { placeTooltip } from '../lib/desk/tooltip-place';
 import { closeTooltip, COLD, openTooltip, tooltipDelay, type TooltipState } from '../lib/desk/tooltip-timing';
+import { WIPE_CLASS } from '../lib/theme-wipe';
 import { DESK_PANEL_EVENT } from './desk-panel-event';
 
 export const DESK_HOVER_EVENT = 'desk:hover';
+
+/** How long after a wipe the browser has to say what the pointer is over, before `:hover` is read instead. */
+const HOVER_SETTLE_MS = 150;
 
 export interface DeskHover {
   /** The stop's index in DESK_STOPS. */
@@ -31,6 +35,37 @@ export function readHover(stage: HTMLElement): DeskHover | null {
 
 function stopIndex(link: HTMLElement): number {
   return Number(link.dataset['stop']);
+}
+
+/**
+ * The lamp's ink wipe is a view transition, which covers the page while it plays: the browser
+ * tells the pointer it left whatever it was over, and that it came back about 30 ms after the
+ * wipe is gone, which replayed the hover (the label closing and opening, the object dropping
+ * and lifting). The hover is held as it is while the wipe plays; after it, `settle` is told
+ * what the pointer is over once: the target of the browser's first pointerover, or, where none
+ * comes (the pointer left the window, or there is none), what matches `:hover` a little later.
+ */
+function followWipes(settle: (under: Element | null) => void): { running: () => boolean } {
+  const root = document.documentElement;
+  let running = root.classList.contains(WIPE_CLASS);
+  let fallback = 0;
+  const done = (under: Element | null) => {
+    window.clearTimeout(fallback);
+    document.removeEventListener('pointerover', onOver, true);
+    settle(under);
+  };
+  const onOver = (event: PointerEvent) => done(event.target instanceof Element ? event.target : null);
+  new MutationObserver(() => {
+    const now = root.classList.contains(WIPE_CLASS);
+    if (now === running) return;
+    running = now;
+    window.clearTimeout(fallback);
+    document.removeEventListener('pointerover', onOver, true);
+    if (running) return;
+    document.addEventListener('pointerover', onOver, true);
+    fallback = window.setTimeout(() => done([...document.querySelectorAll(':hover')].at(-1) ?? null), HOVER_SETTLE_MS);
+  }).observe(root, { attributes: true, attributeFilter: ['class'] });
+  return { running: () => running };
 }
 
 export function watchDeskHover(stage: HTMLElement): void {
@@ -92,14 +127,24 @@ export function watchDeskHover(stage: HTMLElement): void {
     else wait = window.setTimeout(() => show(link), delay);
   };
 
+  const wipe = followWipes((under) => {
+    // The browser's own word on what the pointer is over, now the wipe is gone: the label keeps its link.
+    const now = under !== null && tip.contains(under) ? pointed : (links.find((link) => under && link.contains(under)) ?? null);
+    if (now === pointed) return;
+    pointed = now;
+    refresh();
+  });
+
   for (const link of links) {
     link.addEventListener('pointerenter', () => {
+      // Back from the label, or the pointer found again after a wipe: nothing has changed.
+      if (wipe.running() || pointed === link) return;
       pointed = link;
       refresh();
     });
     link.addEventListener('pointerleave', (event) => {
       // Moving onto the label keeps it open.
-      if (event.relatedTarget === tip) return;
+      if (wipe.running() || event.relatedTarget === tip) return;
       pointed = null;
       refresh();
     });
@@ -114,7 +159,7 @@ export function watchDeskHover(stage: HTMLElement): void {
     });
   }
   tip.addEventListener('pointerleave', (event) => {
-    if (pointed && event.relatedTarget === pointed) return;
+    if (wipe.running() || (pointed && event.relatedTarget === pointed)) return;
     pointed = null;
     refresh();
   });

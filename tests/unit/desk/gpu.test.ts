@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   checkPrograms,
   FENCE_CHECK_MS,
+  framePacer,
+  FRAMES_IN_FLIGHT,
   gpuCaughtUp,
   nextTask,
   type CheckedProgram,
   type FenceContext,
+  type FramePacer,
 } from '../../../src/lib/desk/gpu';
 
 /** The GPU passes the fence on this check, counted from 1. */
@@ -170,6 +173,109 @@ describe('checking shader programs', () => {
     expect(done).toBe(false);
     await runNextTask();
     expect(done).toBe(true);
+  });
+});
+
+describe('pacing frames to the GPU', () => {
+  interface PacedGpu {
+    readonly gl: FenceContext;
+    readonly calls: string[];
+    /** The GPU passes the oldest `count` fences it has not passed yet. */
+    readonly pass: (count: number) => void;
+    readonly lose: () => void;
+  }
+
+  /** A WebGL 2 context whose GPU passes each fence only when told to, oldest first. */
+  function pacedGpu(): PacedGpu {
+    const calls: string[] = [];
+    let fences: { readonly id: number; passed: boolean }[] = [];
+    let made = 0;
+    let contextLost = false;
+    const gl: FenceContext = {
+      SYNC_GPU_COMMANDS_COMPLETE: 0x9117,
+      SYNC_STATUS: 0x9114,
+      SIGNALED: 0x9119,
+      fenceSync: () => {
+        if (contextLost) return null;
+        made += 1;
+        const fence = { id: made, passed: false };
+        fences = [...fences, fence];
+        calls.push(`fence ${made}`);
+        return fence as unknown as WebGLSync;
+      },
+      flush: () => {
+        calls.push('flush');
+      },
+      getSyncParameter: (sync) => ((sync as unknown as { passed: boolean }).passed ? 0x9119 : 0x9118),
+      deleteSync: (sync) => {
+        calls.push(`delete ${(sync as unknown as { id: number }).id}`);
+      },
+      isContextLost: () => contextLost,
+    };
+    return {
+      gl,
+      calls,
+      pass: (count) => {
+        for (const fence of fences.filter(({ passed }) => !passed).slice(0, count)) fence.passed = true;
+      },
+      lose: () => {
+        contextLost = true;
+      },
+    };
+  }
+
+  /** Draws `count` frames as the scene does: only when the pacer is ready. Returns how many it drew. */
+  function drawFrames(pacer: FramePacer, gl: FenceContext, count: number): number {
+    let drawn = 0;
+    for (let frame = 0; frame < count; frame += 1) {
+      if (!pacer.ready(gl)) continue;
+      pacer.drawn(gl);
+      drawn += 1;
+    }
+    return drawn;
+  }
+
+  it('sets a fence after each frame drawn and sends it on to the GPU', () => {
+    const { gl, calls } = pacedGpu();
+    const pacer = framePacer();
+    expect(pacer.ready(gl)).toBe(true);
+    pacer.drawn(gl);
+    expect(calls).toEqual(['fence 1', 'flush']);
+  });
+
+  it(`draws while fewer than ${FRAMES_IN_FLIGHT} of its frames are still on the GPU, then waits`, () => {
+    const { gl } = pacedGpu();
+    const pacer = framePacer();
+    expect(drawFrames(pacer, gl, 10)).toBe(FRAMES_IN_FLIGHT);
+    expect(pacer.ready(gl)).toBe(false);
+  });
+
+  it('draws again once the GPU has passed the oldest frame, and deletes each fence it has passed', () => {
+    const { gl, calls, pass } = pacedGpu();
+    const pacer = framePacer();
+    drawFrames(pacer, gl, FRAMES_IN_FLIGHT);
+    pass(1);
+    expect(pacer.ready(gl)).toBe(true);
+    expect(calls).toContain('delete 1');
+    expect(calls).not.toContain('delete 2');
+    expect(drawFrames(pacer, gl, 10)).toBe(1);
+  });
+
+  it('draws the one frame it is told to, however far behind the GPU is', () => {
+    const { gl } = pacedGpu();
+    const pacer = framePacer();
+    drawFrames(pacer, gl, FRAMES_IN_FLIGHT);
+    pacer.drawNext();
+    expect(drawFrames(pacer, gl, 10)).toBe(1);
+    expect(pacer.ready(gl)).toBe(false);
+  });
+
+  it('draws every frame once the context is lost, with no fences left to wait for', () => {
+    const { gl, lose } = pacedGpu();
+    const pacer = framePacer();
+    drawFrames(pacer, gl, FRAMES_IN_FLIGHT);
+    lose();
+    expect(drawFrames(pacer, gl, 5)).toBe(5);
   });
 });
 

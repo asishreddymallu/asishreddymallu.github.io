@@ -1,44 +1,42 @@
 /**
- * The desk's panels (DESIGN.md §5, "Open object" and "Close"). Each object but
- * the lamp is a button that opens the one dialog (DeskPanel.astro), docked
- * away from the object and grown from where it is drawn (src/lib/desk/panels.ts),
- * with the object's Quick view sections moved into it while it is open and
- * put back after. The scene hears of it through DESK_PANEL_EVENT and flies the
- * camera to the object, and home again as the panel closes.
+ * The desk's panels (DESIGN.md §5, "Open object" and "Close", and §6 on
+ * phones). Each object but the lamp, and on the phone's shelf each frame,
+ * opens the one dialog (DeskPanel.astro), with the object's Quick view
+ * sections moved into it while it is open and put back after. Where it sits
+ * and how it comes and goes is its layout's (desk-panel-layout.ts): on the
+ * desk it docks beside the object and grows from it (desk-dock.ts), while the
+ * scene, told through DESK_PANEL_EVENT, flies the camera there and home again;
+ * on the shelf it is a sheet over the whole screen, grown from the still that
+ * was tapped (desk-sheet.ts). A panel open as the page changes mode is laid
+ * out again, at once, for the new one.
  *
  * Each panel has an address (/#projects; /#qa opens About at its questions):
  * a link to one opens it, so does arriving at one (DeskMode.astro holds the
  * address back, so the page does not scroll to the section first), and Back
- * and Forward follow it. Esc, the close button and a click beside the panel
- * close it, and focus goes back to what opened it. With reduced motion the
- * panel comes and goes at once, and the scene cuts instead of flying.
+ * and Forward follow it. On the shelf, with the sections on the page below it,
+ * Back and Forward bring back only a panel that was open there, and a link
+ * marked data-no-panel (the shelf's skip link) is left to the page. Esc, the
+ * close button and a click beside the panel close it, and focus goes back to
+ * what opened it. With reduced motion the panel comes and goes at once, and
+ * the scene cuts instead of flying.
  */
-import { deskCamera, stopRect } from '../lib/desk/framing';
 import { DESK_STOPS, type DeskStop } from '../lib/desk/layout';
-import {
-  growOrigin,
-  PANEL_GROW_MS,
-  PANEL_SECTIONS,
-  PANEL_SHRINK_MS,
-  panelCamera,
-  panelLayout,
-  panelLink,
-  panelOf,
-  stopOf,
-  type PanelId,
-  type PanelLink,
-} from '../lib/desk/panels';
+import { PANEL_SECTIONS, panelLink, panelOf, stopOf, type PanelId, type PanelLink } from '../lib/desk/panels';
+import { dockLayout } from './desk-dock';
+import { currentDeskMode, DESK_MODE_EVENT } from './desk-mode-watch';
 import { announcePanel, DESK_OPEN_PANEL_EVENT, type DeskOpenRequest } from './desk-panel-event';
+import type { DialogLayout, Opened } from './desk-panel-layout';
 import { lockPage, unlockPage } from './desk-page-lock';
+import { sheetLayout } from './desk-sheet';
 import { DESK_SIZE_EVENT, stageSize } from './desk-stops';
 import { jumpToTop } from './smooth-scroll';
 
-/** A panel grows from this scale and shrinks back to it, as popovers do (CLAUDE.md). */
-const GROWN_FROM = 0.95;
 /** On a history entry a panel's opening added, so closing that panel goes back past it. */
 const HISTORY_KEY = 'deskPanel';
 /** On <html>: the panel address DeskMode.astro held back as the page loaded. */
 const HELD_KEY = 'deskOpen';
+/** On a link to a panel's address that the page follows itself, as the shelf's skip link does. */
+const NO_PANEL = 'data-no-panel';
 
 interface Moved {
   readonly section: HTMLElement;
@@ -46,11 +44,8 @@ interface Moved {
   readonly mark: Comment;
 }
 
-interface Shown {
+interface Shown extends Opened {
   readonly link: PanelLink;
-  readonly stop: DeskStop;
-  /** Where focus goes when the panel closes. */
-  readonly trigger: HTMLElement | null;
   readonly moved: readonly Moved[];
 }
 
@@ -76,6 +71,10 @@ function afterLoad(then: () => void): void {
   else addEventListener('load', then, { once: true });
 }
 
+/** Whether `element` is on the page and drawn, so focus can go to it. */
+const shownOnPage = (element: HTMLElement | null): element is HTMLElement =>
+  element?.isConnected === true && element.getClientRects().length > 0;
+
 export function watchDeskPanels(stage: HTMLElement): void {
   const dialog = stage.querySelector<HTMLDialogElement>('dialog[data-desk-dialog]');
   const body = dialog?.querySelector<HTMLElement>('[data-desk-dialog-body]');
@@ -85,44 +84,24 @@ export function watchDeskPanels(stage: HTMLElement): void {
   if (!dialog || !body || !bar || !resume || !closer) return;
   const root = document.documentElement;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const objects = [...stage.querySelectorAll<HTMLElement>('[data-stop][aria-haspopup="dialog"]')];
   let shown: Shown | null = null;
   let growing: Animation | null = null;
   let closing: Animation | null = null;
 
-  const objectOf = (stop: DeskStop): HTMLElement | null =>
-    objects.find((object) => DESK_STOPS[Number(object.dataset['stop'])] === stop) ?? null;
-  const easeOut = () => getComputedStyle(root).getPropertyValue('--ease-out').trim() || 'ease-out';
-  const hidden: Keyframe = { opacity: 0, transform: `scale(${GROWN_FROM})` };
+  const dock = dockLayout(stage, dialog);
+  // A sheet dragged off the screen has gone already: the panel closes at once.
+  const sheet = sheetLayout(dialog, bar, { dismiss: () => close(false, false), reducedMotion });
+  const layoutFor = (): DialogLayout => (currentDeskMode() === 'shelf' ? sheet : dock);
+  let layout = layoutFor();
+  /** Only the desk and the shelf have panels: in 'off' mode (widened where there is no WebGL2) links and history are the page's. */
+  const panelsHere = () => currentDeskMode() === 'desk' || currentDeskMode() === 'shelf';
 
-  const setOrigin = ({ x, y }: { readonly x: number; readonly y: number }) => {
-    dialog.style.setProperty('--grow-x', `${x}px`);
-    dialog.style.setProperty('--grow-y', `${y}px`);
-  };
-
-  /** Docks the panel for `stop` on the stage as it is now, growing from the object. */
-  const place = (stop: DeskStop) => {
-    const size = stageSize(stage);
-    if (!size) return;
-    const box = stage.getBoundingClientRect();
-    const object = stopRect(stop, deskCamera(size), size);
-    const { panel } = panelLayout(object, size);
-    dialog.style.setProperty('--panel-left', `${box.left + panel.left}px`);
-    dialog.style.setProperty('--panel-top', `${box.top + panel.top}px`);
-    dialog.style.setProperty('--panel-width', `${panel.right - panel.left}px`);
-    dialog.style.setProperty('--panel-height', `${panel.bottom - panel.top}px`);
-    setOrigin(growOrigin(object, panel));
-  };
-
-  /** Shrinks back to where the object is drawn now: its close-up beside the panel, once the scene shows it. */
-  const shrinkToObject = (stop: DeskStop) => {
-    const size = stageSize(stage);
-    if (!size) return;
-    const camera = deskCamera(size);
-    const object = stopRect(stop, camera, size);
-    const { panel } = panelLayout(object, size);
-    const drawn = stage.dataset['deskState'] === 'ready' ? stopRect(stop, panelCamera(stop, camera, size), size) : object;
-    setOrigin(growOrigin(drawn, panel));
+  /** Lays the dialog out with `next` for `stop`, taking the last layout's work off it. */
+  const lay = (next: DialogLayout, stop: DeskStop) => {
+    if (next !== layout) layout.clear();
+    layout = next;
+    dialog.dataset['layout'] = next.name;
+    next.place(stop);
   };
 
   /** Moves a panel's sections off the page into the dialog, leaving a mark where each goes back. */
@@ -151,18 +130,23 @@ export function watchDeskPanels(stage: HTMLElement): void {
   /** Puts everything back as it was before the panel opened, and focus on what opened it. */
   const finish = (giveFocusBack: boolean) => {
     if (!shown) return;
-    const { moved, trigger } = shown;
+    const { moved, trigger, panel } = shown;
     shown = null;
     growing?.cancel();
     growing = null;
     closing?.cancel();
     closing = null;
     if (dialog.open) dialog.close();
+    layout.clear();
     for (const { section, mark } of moved) mark.replaceWith(section);
     resume.hidden = true;
     dialog.removeAttribute('aria-labelledby');
     unlockPage();
-    if (giveFocusBack && trigger?.isConnected) trigger.focus({ preventScroll: true });
+    if (!giveFocusBack) return;
+    // What opened it, if the page still shows it; else what opens it in this layout. On the desk the
+    // page is at its top, every object in view; on the shelf a frame further down is brought into view.
+    const back = shownOnPage(trigger) ? trigger : layout.fallbackTrigger(panel);
+    back?.focus({ preventScroll: layout.toTop });
   };
 
   const open = (link: PanelLink, trigger: HTMLElement | null, addEntry: boolean, animate: boolean) => {
@@ -174,31 +158,29 @@ export function watchDeskPanels(stage: HTMLElement): void {
     if (shown) finish(false);
     if (!stageSize(stage)) return;
     const stop = stopOf(link.panel);
-    jumpToTop();
+    const next = layoutFor();
+    if (next.toTop) jumpToTop();
     lockPage();
-    place(stop);
+    lay(next, stop);
     const moved = moveIn(link.panel);
     resume.hidden = link.panel !== 'resume';
     // Named by its first section's heading (Section.astro's `<id>-title`), or the résumé's.
     dialog.setAttribute('aria-labelledby', `${PANEL_SECTIONS[link.panel][0] ?? 'resume'}-title`);
-    shown = { link, stop, trigger: trigger ?? objectOf(stop), moved };
+    shown = { link, stop, panel: link.panel, trigger, moved };
     dialog.showModal();
     showSection(link);
     if (addEntry) history.pushState({ [HISTORY_KEY]: true }, '', `#${link.section}`);
     announcePanel(stage, DESK_STOPS.indexOf(stop));
     if (animate && !reducedMotion.matches) {
-      growing = dialog.animate([hidden, { opacity: 1, transform: 'none' }], {
-        duration: PANEL_GROW_MS,
-        easing: easeOut(),
-      });
+      growing = layout.grow(shown);
       growing.onfinish = () => {
         growing = null;
       };
     }
   };
 
-  /** Closes the panel, shrinking it into its object unless `animate` is false or motion is reduced. */
-  const close = (byHistory: boolean, animate: boolean) => {
+  /** Closes the panel, shrinking it back into what opened it unless `animate` is false or motion is reduced. */
+  function close(byHistory: boolean, animate: boolean): void {
     if (!shown || closing) return;
     if (!byHistory) leaveAddress();
     announcePanel(stage, null);
@@ -206,29 +188,26 @@ export function watchDeskPanels(stage: HTMLElement): void {
       finish(true);
       return;
     }
-    // From wherever a growing panel has got to.
-    const now = getComputedStyle(dialog);
-    const from: Keyframe = { opacity: now.opacity, transform: now.transform };
+    // Read from wherever a growing panel has got to, before its growing stops.
+    closing = layout.shrink(shown);
     growing?.cancel();
     growing = null;
-    shrinkToObject(shown.stop);
-    closing = dialog.animate([from, hidden], { duration: PANEL_SHRINK_MS, easing: easeOut(), fill: 'forwards' });
     closing.onfinish = () => finish(true);
-  };
+  }
 
-  for (const object of objects) {
+  for (const object of stage.querySelectorAll<HTMLElement>('[data-stop][aria-haspopup="dialog"]')) {
     const stop = DESK_STOPS[Number(object.dataset['stop'])];
     const panel = stop ? panelOf(stop) : null;
     if (!panel) continue;
     object.addEventListener('click', () => open({ panel, section: panel }, object, true, true));
   }
 
-  // A link to a panel's section, such as the hero's "Get in touch", opens the panel.
+  // A link to a panel's section, such as the hero's "Get in touch" or a shelf frame's "Open", opens the panel.
   document.addEventListener('click', (event) => {
-    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.defaultPrevented || event.button !== 0 || !panelsHere()) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-    if (!(link instanceof HTMLAnchorElement) || !onThisPage(link)) return;
+    if (!(link instanceof HTMLAnchorElement) || !onThisPage(link) || link.hasAttribute(NO_PANEL)) return;
     const target = panelLink(link.hash);
     if (!target) return;
     event.preventDefault();
@@ -275,15 +254,35 @@ export function watchDeskPanels(stage: HTMLElement): void {
     pressedBeside = false;
   });
 
-  // Back and Forward, and an address typed in: show the panel the address names, or none.
+  // Back and Forward, and an address typed in: show the panel the address names, or none. On
+  // the shelf only a panel that was open there comes back: its sections are on the page below.
   addEventListener('popstate', () => {
-    const link = panelLink(location.hash);
-    if (link) open(link, null, false, true);
+    const link = panelsHere() ? panelLink(location.hash) : null;
+    if (link && (currentDeskMode() !== 'shelf' || openedHere())) open(link, null, false, true);
     else close(true, true);
   });
 
   stage.addEventListener(DESK_SIZE_EVENT, () => {
-    if (shown && !closing) place(shown.stop);
+    if (shown && !closing) layout.place(shown.stop);
+  });
+
+  // The page changed mode with a panel open: lay it out again for the new one, at once, or close
+  // it where the new mode has no panels.
+  document.addEventListener(DESK_MODE_EVENT, () => {
+    if (shown && !panelsHere()) {
+      close(false, false);
+      return;
+    }
+    const next = layoutFor();
+    if (!shown || next === layout) return;
+    growing?.cancel();
+    growing = null;
+    if (closing) {
+      finish(true);
+      return;
+    }
+    if (next.toTop) jumpToTop();
+    lay(next, shown.stop);
   });
 
   // Arriving at a panel's address: open it as the page shows, then put the address back.

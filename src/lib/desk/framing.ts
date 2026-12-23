@@ -253,9 +253,17 @@ function backEdgeSides(stage: Stage, view: CameraPose, top: number, back: number
   return [middle - centre / perMetre, middle + (stage.width - centre) / perMetre];
 }
 
-/** `front`, or further forward if the desk's front edge would show above the stage's bottom. */
+/**
+ * `front`, or further forward if the desk's front edge would show above the
+ * stage's bottom. An edge behind the camera (a close still of the wall
+ * calendar, shelf.ts) is out of view as it is.
+ */
 function frontBelowStage(stage: Stage, camera: CameraPose, front: number): number {
-  const below = (z: number) => project([camera.target[0], 0, z], camera, stage).y > stage.height;
+  const { forward } = cameraAxes(camera);
+  const below = (z: number) => {
+    const point: Vec3 = [camera.target[0], 0, z];
+    return dot(sub(point, camera.eye), forward) <= 0 || project(point, camera, stage).y > stage.height;
+  };
   if (below(front)) return front;
   // The desk top straight below the camera is always out of view, so the edge lies between.
   let shown = front;
@@ -303,16 +311,31 @@ export const CLOSE_UP_MAX_ZOOM = 2;
 /** The close-up's solver stops once its stop is centred and sized this closely, in pixels and shares. */
 const CLOSE_UP_SETTLED = 1e-9;
 
+/** How big a close-up draws its stop: this share of its area one way, or at most this many times its size on the desk. */
+export interface CloseUpFit {
+  readonly fill: number;
+  readonly maxZoom: number;
+}
+
+/** Beside an open panel. */
+const PANEL_FIT: CloseUpFit = { fill: CLOSE_UP_FILL, maxZoom: CLOSE_UP_MAX_ZOOM };
+
 const spanX = ({ left, right }: Rect): number => right - left;
 const spanY = ({ top, bottom }: Rect): number => bottom - top;
 
 /**
- * The camera for a close-up of `stop` beside an open panel: the desk camera
- * moved, never turned, until the stop's objects fill CLOSE_UP_FILL of the
- * `free` area one way (or are drawn CLOSE_UP_MAX_ZOOM times their desk size)
- * and sit in its middle.
+ * The camera for a close-up of `stop` in the `free` area of the stage: the
+ * desk camera moved, never turned, until the stop's objects fill `fit.fill`
+ * of that area one way (or are drawn `fit.maxZoom` times their desk size)
+ * and sit in its middle. By default, the close-up beside an open panel.
  */
-export function closeUpCamera(stop: DeskStop, desk: CameraPose, stage: Stage, free: Rect): CameraPose {
+export function closeUpCamera(
+  stop: DeskStop,
+  desk: CameraPose,
+  stage: Stage,
+  free: Rect,
+  fit: CloseUpFit = PANEL_FIT,
+): CameraPose {
   const points = stop.objects.flatMap((id) => deskObject(id).outline);
   const centre = boxCentre(boundsOf(points));
   const { forward, right, up, halfTan } = cameraAxes(desk);
@@ -324,10 +347,10 @@ export function closeUpCamera(stop: DeskStop, desk: CameraPose, stage: Stage, fr
     const drawn = pointsRect(points, looking(eye), stage);
     // How many times too big the stop is drawn (1 when it is as big as it may be).
     const tooBig = Math.max(
-      spanX(drawn) / (CLOSE_UP_FILL * spanX(free)),
-      spanY(drawn) / (CLOSE_UP_FILL * spanY(free)),
-      spanX(drawn) / (CLOSE_UP_MAX_ZOOM * spanX(atDesk)),
-      spanY(drawn) / (CLOSE_UP_MAX_ZOOM * spanY(atDesk)),
+      spanX(drawn) / (fit.fill * spanX(free)),
+      spanY(drawn) / (fit.fill * spanY(free)),
+      spanX(drawn) / (fit.maxZoom * spanX(atDesk)),
+      spanY(drawn) / (fit.maxZoom * spanY(atDesk)),
     );
     // How far, in pixels, the stop must move right and down to sit in the free area's middle.
     const across = (free.left + free.right - drawn.left - drawn.right) / 2;

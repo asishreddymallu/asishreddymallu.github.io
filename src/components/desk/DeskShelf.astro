@@ -1,0 +1,327 @@
+---
+/**
+ * The phone's shelf (DESIGN.md §6): in shelf mode (DeskMode.astro) the desk's
+ * objects come one frame at a time down the page, in tour order. Each frame
+ * has the object's still of the live scene in the page's theme
+ * (src/lib/desk/shelf.ts), its name, a caption (src/data/shelf.ts) and a link
+ * that opens its panel; a tap anywhere on the frame follows that link. Frames
+ * are about three quarters of the screen, so the next object peeks in, and
+ * the page snaps to them gently: proximity, with no stop at each one, so a
+ * fast flick runs past several. The first frame has a link past them all to
+ * the sections below, and on its still a toggle that lets the stills follow
+ * the phone's tilt; a finger dragged sideways nudges a still either way
+ * (src/scripts/desk-tilt.ts). Only the shown theme's stills load, each as its
+ * frame comes near (src/scripts/desk-shelf.ts); the first is preloaded by DeskMode.astro.
+ */
+import { shelfCopy } from '../../data/shelf';
+import { stopOf, type PanelId } from '../../lib/desk/panels';
+import { SHELF_STILL_SIZES, shelfStillPath, shelfStillSrcset } from '../../lib/desk/shelf';
+import { TILT_MAX_PX } from '../../lib/desk/tilt';
+import { THEMES, type Theme } from '../../lib/theme';
+import { withBase } from '../../lib/url';
+import Icon from '../quick/Icon.astro';
+import type { PosterFormat } from '../../lib/desk/poster';
+
+/**
+ * Where "Skip to sections" goes: the first section below the shelf, on the page. It is About's
+ * panel's address too, so the link is marked to be left to the page (desk-panels.ts).
+ */
+const FIRST_SECTION = '#about';
+
+const srcset = (panel: PanelId, theme: Theme, format: PosterFormat) =>
+  shelfStillSrcset(panel, theme, format, withBase);
+const frames = shelfCopy.map((copy) => ({ ...copy, label: stopOf(copy.panel).label }));
+---
+
+<section class="shelf" aria-label="On the desk" data-shelf style={`--tilt-room: ${TILT_MAX_PX}px`}>
+  <ol class="frames container">
+    {
+      frames.map(({ panel, name, caption, label }, index) => (
+        <li class="frame" data-shelf-frame={panel}>
+          <div class="head">
+            <p class="count" data-shelf-count aria-hidden="true">
+              {index + 1} of {frames.length}
+            </p>
+            {index === 0 && (
+              <a class="skip" href={FIRST_SECTION} data-shelf-skip data-no-panel>
+                Skip to sections <span aria-hidden="true">↓</span>
+              </a>
+            )}
+          </div>
+          <p class="name" data-shelf-name>
+            {name}
+          </p>
+          <div class="still" data-shelf-still>
+            {THEMES.map((theme) => (
+              <picture class:list={['art', theme]}>
+                <source type="image/avif" data-srcset={srcset(panel, theme, 'avif')} sizes={SHELF_STILL_SIZES} />
+                <img
+                  data-src={withBase(shelfStillPath(panel, theme, 720, 'webp'))}
+                  data-srcset={srcset(panel, theme, 'webp')}
+                  sizes={SHELF_STILL_SIZES}
+                  width="1080"
+                  height="1080"
+                  alt={`The ${name.toLowerCase()} on the desk`}
+                  decoding="async"
+                />
+              </picture>
+            ))}
+            {index === 0 && (
+              <button type="button" class="tilt" data-shelf-tilt aria-pressed="false" hidden>
+                Tilt to look around
+              </button>
+            )}
+          </div>
+          <p class="caption">{caption}</p>
+          <a class="open" href={`#${panel}`} data-shelf-open={panel}>
+            Open {label}
+            <Icon name="arrow" size={16} />
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+<script>
+  import { watchShelf } from '../../scripts/desk-shelf';
+  import { watchTilt } from '../../scripts/desk-tilt';
+
+  const shelf = document.querySelector<HTMLElement>('[data-shelf]');
+  if (shelf) {
+    watchShelf(shelf);
+    watchTilt(shelf);
+  }
+</script>
+
+<style>
+  .shelf {
+    display: none;
+  }
+
+  :global(html[data-desk-mode='shelf']) .shelf {
+    display: block;
+  }
+
+  /* Gently: a page left near a frame settles on it; a flick runs on past as many as it carries. */
+  :global(html[data-desk-mode='shelf']) {
+    scroll-snap-type: y proximity;
+  }
+
+  .frames {
+    margin-block: 0 var(--space-7);
+    padding: 0;
+    list-style: none;
+  }
+
+  /*
+   * Three quarters of the screen, so the next frame peeks in below. Upright: the
+   * count, the name, a square still as big as the rest leaves room for, the
+   * words and the link, on one left edge.
+   */
+  .frame {
+    --still-size: min(100%, calc(75svh - 15rem));
+    position: relative;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-areas: 'head' 'name' 'still' 'caption' 'open';
+    grid-template-rows: auto auto auto auto auto;
+    align-content: start;
+    justify-items: start;
+    row-gap: var(--space-3);
+    height: 75svh;
+    padding-block: var(--space-4);
+    scroll-snap-align: start;
+    /* Up and down, and pinching, are the page's; a sideways drag nudges the still (desk-tilt.ts). */
+    touch-action: pan-y pinch-zoom;
+  }
+
+  /* On its side, the still on the left, as tall as the frame, and the words beside it. */
+  @media (orientation: landscape) {
+    .frame {
+      --still-size: calc(75svh - 2 * var(--space-4));
+      grid-template-areas: 'still head' 'still name' 'still caption' 'still open';
+      grid-template-columns: var(--still-size) minmax(0, 1fr);
+      grid-template-rows: auto auto auto auto;
+      align-content: center;
+      column-gap: var(--space-5);
+    }
+  }
+
+  .head {
+    grid-area: head;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    justify-self: stretch;
+    min-height: 1.75rem;
+  }
+
+  .count {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-variant-numeric: slashed-zero;
+  }
+
+  /* Above the frame's own link, which covers the frame. */
+  .skip {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 44px;
+    margin-block: -8px;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .skip:hover {
+    color: var(--text);
+  }
+
+  /*
+   * Set as a heading is, but not one: the shelf is a second way into the sections below, whose
+   * headings are the page's outline.
+   */
+  .name {
+    grid-area: name;
+    margin: 0;
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    font-variation-settings:
+      'SOFT' 100,
+      'WONK' 0;
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .still {
+    position: relative;
+    grid-area: still;
+    width: var(--still-size);
+    aspect-ratio: 1;
+    overflow: clip;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    box-shadow: var(--shadow-panel);
+    transition: scale var(--dur-fast) var(--ease-out);
+  }
+
+  /* Only the page's theme shows, so only its stills load. */
+  :global(html[data-theme='dark']) .art.light,
+  :global(html:not([data-theme='dark'])) .art.dark {
+    display: none;
+  }
+
+  .art {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /*
+   * A little more of the still than the frame shows, TILT_MAX_PX each side, for tilt and a
+   * finger's nudge to move it into (desk-tilt.ts): it never shows its edge.
+   */
+  .art img {
+    display: block;
+    width: calc(100% + 2 * var(--tilt-room));
+    max-width: none;
+    height: calc(100% + 2 * var(--tilt-room));
+    margin: calc(-1 * var(--tilt-room));
+    translate: calc((var(--tilt-x, 0) + var(--nudge-x, 0)) * 1px) calc(var(--tilt-y, 0) * 1px);
+  }
+
+  /* "Tilt to look around": a quiet pill on the first still, as the desk's tour pill is. */
+  .tilt {
+    position: absolute;
+    bottom: var(--space-3);
+    left: 50%;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    translate: -50% 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--text);
+    background: oklch(from var(--surface) l c h / 0.82);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow:
+      0 1px 1px var(--shadow-tint),
+      0 10px 24px -14px var(--shadow-tint);
+    transition:
+      scale var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out);
+  }
+
+  .tilt[hidden] {
+    display: none;
+  }
+
+  .tilt[aria-pressed='true'] {
+    background: var(--surface);
+    border-color: var(--text);
+  }
+
+  .tilt:active {
+    scale: 0.97;
+  }
+
+  .caption {
+    grid-area: caption;
+    max-width: 34ch;
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  .open {
+    grid-area: open;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  /*
+   * A tap anywhere on the frame opens its panel. The link itself never scales: that would make it
+   * the box this layer is placed in, and shrink the layer under the finger. The still answers the
+   * press instead.
+   */
+  .open::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .frame:has(.open:active) .still {
+    scale: 0.97;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .frame:has(.open:active) .still {
+      scale: 1;
+    }
+  }
+</style>

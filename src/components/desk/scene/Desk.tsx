@@ -1,12 +1,13 @@
 /**
  * The desk scene: the camera framed for the stage (src/lib/desk/framing.ts),
  * flown to an object's close-up while its panel is open (src/lib/desk/flight.ts),
- * the lights for the theme, the desk top, every object from
+ * the lights for the theme, at night a focus light on the object it visits
+ * (FocusLight.tsx), the desk top, every object from
  * src/lib/desk/layout.ts with a window per project on the laptop screen
  * (ScreenWindows.tsx), their contact shadows and the cursor's glow.
  */
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { BoxGeometry, Color, PerspectiveCamera, type Camera } from 'three';
 import {
   FLIGHT_BACK_MS,
@@ -23,11 +24,13 @@ import { boxCentre, type Box } from '../../../lib/desk/geometry';
 import { DESK_OBJECTS, DESK_STOPS, LAPTOP_SCREEN, type DeskObjectId } from '../../../lib/desk/layout';
 import { deskLightColour, PALETTE } from '../../../lib/desk/palette';
 import { PANEL_IDS, panelCamera, stopOf } from '../../../lib/desk/panels';
+import { shelfCamera } from '../../../lib/desk/shelf';
 import type { ProjectWindow } from '../../../lib/desk/windows';
 import type { Theme } from '../../../lib/theme';
 import { CursorGlow } from './CursorGlow';
 import { DeskModel } from './DeskModel';
 import { DeskShadow } from './DeskShadow';
+import { FocusLight } from './FocusLight';
 import type { DeskInputStore } from './input';
 import { Lights } from './Lights';
 import { createMaterials, disposeMaterials, paintMaterials, type DeskMaterials } from './materials';
@@ -74,6 +77,8 @@ interface CameraRigProps {
   /** Where it looks while a panel is open: the object's close-up beside the panel. */
   readonly closeUp: CameraPose | null;
   readonly reducedMotion: boolean;
+  /** The flight, kept by the scene so the focus light can tell when it lands. */
+  readonly flight: RefObject<Flight | null>;
 }
 
 /**
@@ -83,10 +88,9 @@ interface CameraRigProps {
  * clock, not to frames, so slow frames never stretch it. Reduced motion and a
  * new stage size cut straight to the view instead.
  */
-function CameraRig({ home, closeUp, reducedMotion }: CameraRigProps) {
+function CameraRig({ home, closeUp, reducedMotion, flight }: CameraRigProps) {
   const camera = useThree((state) => state.camera);
   const invalidate = useThree((state) => state.invalidate);
-  const flight = useRef<Flight | null>(null);
   const framedFor = useRef(home);
   /**
    * When the flight last moved, on performance.now()'s clock: from when it was
@@ -103,7 +107,7 @@ function CameraRig({ home, closeUp, reducedMotion }: CameraRigProps) {
     movedAt.current = performance.now();
     aim(camera, flightPose(flight.current));
     invalidate();
-  }, [camera, home, closeUp, reducedMotion, invalidate]);
+  }, [camera, home, closeUp, reducedMotion, invalidate, flight]);
 
   useFrame(() => {
     const current = flight.current;
@@ -137,6 +141,12 @@ interface DeskProps {
   readonly reducedMotion: boolean;
   /** The stop whose panel is open, by its index in DESK_STOPS, or null. */
   readonly panel: number | null;
+  /**
+   * The stop drawn alone as a shelf still (src/lib/desk/shelf.ts), by its
+   * index in DESK_STOPS: the camera rests at its still's view, lit as an open
+   * panel's object is. Only the posters' generator asks for one; null on the site.
+   */
+  readonly still: number | null;
   readonly input: DeskInputStore;
   /** The published projects, a window each on the laptop screen. */
   readonly windows: readonly ProjectWindow[];
@@ -154,10 +164,14 @@ function piecesOf(meshes: DeskMeshes, id: DeskObjectId): readonly MaterialMesh[]
 /** The Projects panel's stop, by its index in DESK_STOPS: its close-up decides how much each window shows. */
 const PROJECTS_STOP = DESK_STOPS.indexOf(stopOf('projects'));
 
-export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshes }: DeskProps) {
+export function Desk({ stage, theme, reducedMotion, panel, still, input, windows, meshes }: DeskProps) {
   const { width, height } = stage;
   const size = useMemo(() => ({ width, height }), [width, height]);
   const camera = useMemo(() => deskCamera(size), [size]);
+  const stillCamera = useMemo(() => {
+    const stop = still === null ? undefined : DESK_STOPS[still];
+    return stop ? shelfCamera(stop) : null;
+  }, [still]);
   /** Each panel's close-up on this stage, by its stop's index in DESK_STOPS. */
   const closeUps = useMemo(
     () =>
@@ -170,7 +184,10 @@ export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshe
     [camera, size],
   );
   // The desk top runs out of every view the camera flies to; the shadows fall only on the desk the objects stand on.
-  const slab = useMemo(() => deskSlab(size, camera, [...closeUps.values()]), [size, camera, closeUps]);
+  const slab = useMemo(
+    () => deskSlab(size, camera, [...closeUps.values(), ...(stillCamera ? [stillCamera] : [])]),
+    [size, camera, closeUps, stillCamera],
+  );
   const shadowSlab = useMemo(() => deskSlab(size, camera), [size, camera]);
   /** How tall the laptop screen is drawn in the Projects close-up, in CSS pixels. */
   const screenPx = useMemo(() => {
@@ -180,6 +197,7 @@ export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshe
   }, [closeUps, camera, size]);
   const materials = useMemo(createMaterials, []);
   const invalidate = useThree((state) => state.invalidate);
+  const flight = useRef<Flight | null>(null);
   useEffect(() => () => disposeMaterials(materials), [materials]);
   useLayoutEffect(() => {
     paintMaterials(materials, theme);
@@ -191,8 +209,16 @@ export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshe
       <Wall colour={PALETTE[theme].bg} />
       <CameraRig
         home={camera}
-        closeUp={panel === null ? null : (closeUps.get(panel) ?? null)}
+        closeUp={stillCamera ?? (panel === null ? null : (closeUps.get(panel) ?? null))}
         reducedMotion={reducedMotion}
+        flight={flight}
+      />
+      <FocusLight
+        theme={theme}
+        panel={still ?? panel}
+        home={camera}
+        reducedMotion={reducedMotion}
+        flight={flight}
       />
       <Lights theme={theme} materials={materials} />
       <ScreenWindows windows={windows} theme={theme} screenPx={screenPx} material={materials.laptopScreen} />

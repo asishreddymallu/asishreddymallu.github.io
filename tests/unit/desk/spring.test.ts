@@ -72,6 +72,19 @@ describe('spring frames', () => {
     expect(spring).toEqual({ value: 1, velocity: 0 });
   });
 
+  it('lands on the target once within the distance it is given, for springs measured in pixels', () => {
+    const within = 0.5;
+    // A sheet let go 200 px down, still moving down a little: it springs back up.
+    let spring: Spring = { value: 200, velocity: 200 };
+    let frames = 0;
+    for (; frames < 60 && !atRest(spring, 0); frames += 1) spring = springFrame(spring, 0, 1 / 60, within);
+    expect(spring).toEqual({ value: 0, velocity: 0 });
+    expect(isSettled({ value: 0.4, velocity: 0 }, 0, within)).toBe(true);
+    expect(isSettled({ value: 0.4, velocity: 0 }, 0)).toBe(false);
+    // Within the UI limit, give or take the frame it lands on.
+    expect((frames - 1) * (1000 / 60)).toBeLessThan(UI_LIMIT_MS);
+  });
+
   it('counts a long gap between frames as one frame, so nothing jumps after a pause', () => {
     expect(springFrame(REST, 1, 5)).toEqual(stepSpring(REST, 1, MAX_FRAME_SECONDS));
     expect(MAX_FRAME_SECONDS).toBeLessThanOrEqual(1 / 30);

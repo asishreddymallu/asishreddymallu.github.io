@@ -19,9 +19,15 @@ const PORT = 4330;
 const DEBUGGING_PORT = 9333;
 /** What every page scores at least: the Quick view and the case studies stay at 100. */
 const BUDGET = { performance: 100, accessibility: 100 };
-/** Pages held to their own scores: the 3D desk may cost the home page a little performance. */
+/**
+ * Pages held to their own scores, by form factor. On desktop the 3D desk may cost the home page
+ * a little performance; on a phone the home page is the shelf, with no 3D, held to 95 (Phase 7).
+ */
 const PAGE_BUDGETS = {
-  '/': { performance: 92, accessibility: 100 },
+  '/': {
+    mobile: { performance: 95, accessibility: 100 },
+    desktop: { performance: 92, accessibility: 100 },
+  },
 };
 /**
  * The desk's page on desktop is checked several runs in a row, each held to
@@ -76,8 +82,8 @@ async function audit(url, formFactor) {
   return Object.fromEntries(CATEGORIES.map((id) => [id, Math.round((categories[id]?.score ?? 0) * 100)]));
 }
 
-function belowBudget(scores, path) {
-  return Object.entries(PAGE_BUDGETS[path] ?? BUDGET)
+function belowBudget(scores, path, formFactor) {
+  return Object.entries(PAGE_BUDGETS[path]?.[formFactor] ?? BUDGET)
     .filter(([id, minimum]) => scores[id] < minimum)
     .map(([id, minimum]) => `${id} ${scores[id]} < ${minimum}`);
 }
@@ -92,7 +98,7 @@ try {
   for (const path of await pagePaths()) {
     for (const formFactor of auditsFor(path)) {
       const scores = await audit(`http://localhost:${PORT}${path}`, formFactor);
-      const misses = belowBudget(scores, path);
+      const misses = belowBudget(scores, path, formFactor.name);
       const row = CATEGORIES.map((id) => `${id} ${scores[id]}`).join('  ');
       console.info(`${misses.length ? 'FAIL' : 'ok  '}  ${formFactor.label.padEnd(24)} ${path.padEnd(34)} ${row}`);
       if (misses.length) failures.push(`${formFactor.label} ${path}: ${misses.join(', ')}`);

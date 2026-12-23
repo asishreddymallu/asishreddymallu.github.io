@@ -43,7 +43,6 @@ const NAME_MIN_PX = 40;
 const NAME_AT_1440_PX = 48;
 /** The hero's one small line, above the name. */
 const EYEBROW = /^Hyderabad, IN\s·\sB\.Tech Computer Science, IIT Hyderabad ’29$/;
-const POSTER_NOTE = 'Explore on desktop or use Quick view';
 /** How far a channel (0 to 255) must sit from the page colour for a pixel to count as drawn. */
 const DRAWN_CHANNEL_GAP = 40;
 /** Layout rounds to fractions of a pixel. */
@@ -52,7 +51,7 @@ const LAYOUT_SLACK_PX = 1;
 const NIGHT_SHARE = 0.5;
 /** Hides the link layer and the label, so a screenshot shows the scene alone. */
 const SCENE_ONLY = '[data-desk-stops], [data-desk-tip] { opacity: 0 !important; }';
-const ON_PHONES_THE_POSTER_STAYS = 'Phones get the poster until the mobile shelf (Phase 7)';
+const ON_PHONES_THE_SHELF_SHOWS = 'Phones get the shelf instead (desk-shelf.spec.ts)';
 const PHONES_ONLY = 'Tablets and desktops get the live desk';
 
 const deskNav = (page: Page) => page.getByRole('navigation', { name: 'Desk' });
@@ -165,7 +164,7 @@ async function expectPlainPage(
   expect(posters).toEqual([]);
   await expect(imagePreload(page)).toHaveCount(0);
   await expect(deskNav(page)).toBeHidden();
-  await expect(page.getByText(POSTER_NOTE)).toBeHidden();
+  await expect(page.locator('[data-shelf]')).toBeHidden();
   await expectSectionsInOrder(page);
   expect(threeScripts(scripts)).toEqual([]);
 }
@@ -183,7 +182,7 @@ test('the top bar offers the Quick view', async ({ page }) => {
 });
 
 test.describe('on a desktop', () => {
-  test.skip(({ isMobile }) => isMobile, ON_PHONES_THE_POSTER_STAYS);
+  test.skip(({ isMobile }) => isMobile, ON_PHONES_THE_SHELF_SHOWS);
 
   test('turns the live desk on', async ({ page }) => {
     await page.goto('/');
@@ -497,7 +496,7 @@ test.describe('without the live desk', () => {
   });
 
   test('a desktop without WebGL2 gets the plain page', async ({ page, isMobile }) => {
-    test.skip(isMobile, ON_PHONES_THE_POSTER_STAYS);
+    test.skip(isMobile, ON_PHONES_THE_SHELF_SHOWS);
     await page.addInitScript(() => delete (window as { WebGL2RenderingContext?: unknown }).WebGL2RenderingContext);
     const posters = posterRequests(page);
     const scripts = await scriptsOf(page, '/', networkIdle);
@@ -521,19 +520,18 @@ test.describe('with JavaScript off', () => {
 test.describe('on a phone', () => {
   test.skip(({ isMobile }) => !isMobile, PHONES_ONLY);
 
-  test('shows the poster and a note, with every section below and no 3D code', async ({ page }) => {
+  test('shows the shelf in place of the poster, Quick view one tap away, every section below and no 3D code', async ({
+    page,
+  }) => {
     const posters = posterRequests(page);
     const scripts = await scriptsOf(page, '/', networkIdle);
-    await expect(deskMode(page)).toHaveAttribute('data-desk-mode', 'poster');
-    await expect(page.locator('[data-desk-poster]')).toBeVisible();
-    const poster = `/${posterPath('phone', 'light', 'avif')}`;
-    await expect(imagePreload(page)).toHaveAttribute('href', poster);
-    expect(posters).toEqual([poster]);
-    await expect(page.getByText(POSTER_NOTE)).toBeVisible();
-    await expect(page.getByText(POSTER_NOTE).getByRole('link', { name: 'Quick view' })).toHaveAttribute(
-      'href',
-      '/quick/',
-    );
+    await expect(deskMode(page)).toHaveAttribute('data-desk-mode', 'shelf');
+    await expect(page.locator('[data-shelf]')).toBeVisible();
+    await expect(page.locator('[data-desk-poster]')).toBeHidden();
+    expect(posters).toEqual([]);
+    const quick = page.getByRole('banner').getByRole('link', { name: 'Quick view' });
+    await expect(quick).toBeInViewport();
+    await expect(quick).toHaveAttribute('href', '/quick/');
     await expect(page.locator('[data-desk] canvas')).toBeHidden();
     await expect(deskNav(page)).toBeHidden();
     await expectSectionsInOrder(page);

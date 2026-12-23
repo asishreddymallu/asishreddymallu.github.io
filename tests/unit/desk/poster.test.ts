@@ -14,7 +14,6 @@ import {
   DESK_POSTER,
   DESK_POSTER_COVER,
   PHONE_POSTER,
-  PHONE_POSTER_COVER,
   PHONE_POSTER_ON_DESK,
   PHONE_POSTER_CROP,
   PHONE_POSTER_STAGE,
@@ -173,15 +172,6 @@ describe('the placements before the stage is measured', () => {
       expect(placed.top + height).toBeGreaterThanOrEqual(stage.height);
     },
   );
-
-  it("fill a phone's 4:3 box with the phone poster's cut", () => {
-    const box = { width: 400, height: 300 };
-    const placed = placedByCss('phone', PHONE_POSTER_COVER, box);
-    const scale = box.width / PHONE_POSTER.width;
-    expect(placed.width).toBeCloseTo(posterFileSize('phone').width * scale, 6);
-    expect(placed.left).toBeCloseTo(-POSTER_PAD.phone.side * scale, 6);
-    expect(placed.top).toBeCloseTo(-POSTER_PAD.phone.top * scale, 6);
-  });
 
   it('take the top bar off the window as the page does', () => {
     const tokens = readFileSync(join(ROOT, 'src/styles/tokens.css'), 'utf8');

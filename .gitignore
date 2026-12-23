@@ -5,3 +5,5 @@ dist/
 coverage/
 playwright-report/
 test-results/
+# Live numbers a CI run fetched for its own build (scripts/fetch-live-numbers.mjs --out)
+.cache/

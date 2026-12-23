@@ -36,19 +36,24 @@ const FONT_NAMES: readonly ScreenFont[] = ['title', 'body', 'mono'];
 const FONT_WAIT_MS = 3000;
 
 /**
- * Resolves once the screen's fonts are loaded, or after FONT_WAIT_MS. A font
- * that fails to load is not an error here: the windows are drawn in its
- * fallback, and again in the font if it arrives later.
+ * Resolves once `fonts`, as a canvas names them, are loaded, or after
+ * FONT_WAIT_MS. A font that fails to load is not an error here: what is drawn
+ * in it is drawn in its fallback, and again in the font if it arrives later.
  */
-export function screenFontsReady(): Promise<void> {
+export function canvasFontsReady(fonts: readonly string[]): Promise<void> {
   return new Promise((resolve) => {
     const waited = setTimeout(resolve, FONT_WAIT_MS);
     const done = () => {
       clearTimeout(waited);
       resolve();
     };
-    Promise.all(FONT_NAMES.map((name) => document.fonts.load(screenFont(name, 16)))).then(done, done);
+    Promise.all(fonts.map((font) => document.fonts.load(font))).then(done, done);
   });
+}
+
+/** Resolves once the screen's fonts are loaded, or after FONT_WAIT_MS. */
+export function screenFontsReady(): Promise<void> {
+  return canvasFontsReady(FONT_NAMES.map((name) => screenFont(name, 16)));
 }
 
 /** How round the windows' corners are, in multiples of the smallest text. */

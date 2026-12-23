@@ -34,6 +34,8 @@ import {
 } from '../../lib/desk/poster';
 import { projectWindow, type ProjectWindow } from '../../lib/desk/windows';
 import { getPublishedProjects } from '../../lib/astro/collections';
+import { liveNumbers, posterNumbers } from '../../lib/astro/live-numbers';
+import { noteNumbers, type StageNotes } from '../../lib/desk/notes';
 import { THEMES, type Theme } from '../../lib/theme';
 import { PILL } from '../../lib/tour';
 import { withBase } from '../../lib/url';
@@ -44,6 +46,15 @@ import DeskTour from './DeskTour.astro';
 
 /** What each project's window on the laptop screen shows, in the order the site lists them. */
 const windows: ProjectWindow[] = (await getPublishedProjects()).map(({ data }) => projectWindow(data));
+
+/**
+ * The sticky notes' numbers: the committed ones the posters show, which the
+ * scene's first frame shows too, and this build's, which they roll to.
+ */
+const notes: StageNotes = {
+  poster: noteNumbers(posterNumbers().codeforces),
+  now: noteNumbers(liveNumbers().codeforces),
+};
 
 /** The panel's id, which each object's button names as the dialog it opens. */
 const PANEL_ID = 'desk-panel';
@@ -94,6 +105,7 @@ const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join(';
   data-desk-state="poster"
   data-desk-windows={windows.length}
   data-desk-projects={JSON.stringify(windows)}
+  data-desk-notes={JSON.stringify(notes)}
   style={stageStyle}
 >
   <div class="band"><slot /></div>

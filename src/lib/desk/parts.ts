@@ -49,6 +49,9 @@ export type CylinderShape = Omit<Extract<Shape, { kind: 'cylinder' }>, 'kind'>;
 /** What lights up: the laptop's screen, and the lamp's bulb at night. */
 export type Glow = 'screen' | 'bulb';
 
+/** A region of a texture: its left, bottom, right and top, each 0 to 1 (v runs up, as three.js draws a canvas). */
+export type UvRect = readonly [u0: number, v0: number, u1: number, v1: number];
+
 export interface Part {
   readonly shape: Shape;
   /** The shape's origin in its object's frame: its centre, or a lathe's axis at height 0. */
@@ -57,6 +60,12 @@ export interface Part {
   readonly turn: Vec3;
   readonly material: DeskMaterial;
   readonly glow?: Glow;
+  /**
+   * A plain box printed on: its front face (+z, before it is turned) shows
+   * this region of its material's map, the right way up, and its other faces
+   * the region's first corner, which is left blank (a sticky note's numbers).
+   */
+  readonly print?: UvRect;
 }
 
 const DEGREE = Math.PI / 180;
@@ -106,9 +115,14 @@ export function box(
   material: DeskMaterial,
   size: Vec3,
   at: Vec3,
-  { bevel, ...placing }: Placing & { readonly bevel?: number } = {},
+  { bevel, print, ...placing }: Placing & { readonly bevel?: number; readonly print?: UvRect } = {},
 ): Part {
-  return part(bevel === undefined ? { kind: 'box', size } : { kind: 'box', size, bevel }, material, at, placing);
+  if (bevel === undefined) {
+    const plain = part({ kind: 'box', size }, material, at, placing);
+    return print === undefined ? plain : { ...plain, print };
+  }
+  if (print !== undefined) throw new Error('Only a plain box can be printed on: a bevelled one has no texture coordinates.');
+  return part({ kind: 'box', size, bevel }, material, at, placing);
 }
 
 export function cylinder(material: DeskMaterial, shape: CylinderShape, at: Vec3, placing: Placing = {}): Part {

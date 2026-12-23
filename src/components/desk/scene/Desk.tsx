@@ -4,7 +4,8 @@
  * the lights for the theme, at night a focus light on the object it visits
  * (FocusLight.tsx), the desk top, every object from
  * src/lib/desk/layout.ts with a window per project on the laptop screen
- * (ScreenWindows.tsx), their contact shadows and the cursor's glow.
+ * (ScreenWindows.tsx) and the live numbers on the sticky notes
+ * (StickyNotes.tsx), their contact shadows and the cursor's glow.
  */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
@@ -22,6 +23,7 @@ import {
 import { deskCamera, deskSlab, liftMetres, pointsRect, type CameraPose, type Stage } from '../../../lib/desk/framing';
 import { boxCentre, type Box } from '../../../lib/desk/geometry';
 import { DESK_OBJECTS, DESK_STOPS, LAPTOP_SCREEN, type DeskObjectId } from '../../../lib/desk/layout';
+import { closeUpNotePx, type StageNotes } from '../../../lib/desk/notes';
 import { deskLightColour, PALETTE } from '../../../lib/desk/palette';
 import { PANEL_IDS, panelCamera, stopOf } from '../../../lib/desk/panels';
 import { shelfCamera } from '../../../lib/desk/shelf';
@@ -36,6 +38,7 @@ import { Lights } from './Lights';
 import { createMaterials, disposeMaterials, paintMaterials, type DeskMaterials } from './materials';
 import { ScreenWindows } from './ScreenWindows';
 import type { DeskMeshes, MaterialMesh } from './shapes';
+import { StickyNotes } from './StickyNotes';
 import { tuple } from './units';
 
 /** How strong the contact shadows are in each theme. */
@@ -150,6 +153,10 @@ interface DeskProps {
   readonly input: DeskInputStore;
   /** The published projects, a window each on the laptop screen. */
   readonly windows: readonly ProjectWindow[];
+  /** The live numbers on the sticky notes: the posters', and today's (StickyNotes.tsx). */
+  readonly notes: StageNotes;
+  /** Whether the scene is on show over its poster, so the notes roll to today's numbers. */
+  readonly notesLive: boolean;
   /** Every object's meshes, built before the scene. */
   readonly meshes: DeskMeshes;
 }
@@ -164,7 +171,7 @@ function piecesOf(meshes: DeskMeshes, id: DeskObjectId): readonly MaterialMesh[]
 /** The Projects panel's stop, by its index in DESK_STOPS: its close-up decides how much each window shows. */
 const PROJECTS_STOP = DESK_STOPS.indexOf(stopOf('projects'));
 
-export function Desk({ stage, theme, reducedMotion, panel, still, input, windows, meshes }: DeskProps) {
+export function Desk({ stage, theme, reducedMotion, panel, still, input, windows, notes, notesLive, meshes }: DeskProps) {
   const { width, height } = stage;
   const size = useMemo(() => ({ width, height }), [width, height]);
   const camera = useMemo(() => deskCamera(size), [size]);
@@ -222,6 +229,14 @@ export function Desk({ stage, theme, reducedMotion, panel, still, input, windows
       />
       <Lights theme={theme} materials={materials} />
       <ScreenWindows windows={windows} theme={theme} screenPx={screenPx} material={materials.laptopScreen} />
+      <StickyNotes
+        notes={notes}
+        live={notesLive}
+        theme={theme}
+        reducedMotion={reducedMotion}
+        notePx={closeUpNotePx(screenPx)}
+        material={materials.stickyNote}
+      />
       <DeskTop slab={slab} materials={materials} />
       {DESK_OBJECTS.map((object) => (
         <DeskModel

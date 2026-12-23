@@ -19,7 +19,7 @@ import {
 import type { DeskObjectId } from '../../../lib/desk/layout';
 import { bevelledBox, extrusionMesh, latheMesh, type Mesh } from '../../../lib/desk/mesh';
 import type { DeskMaterial } from '../../../lib/desk/palette';
-import { crumpleScale, CYLINDER_SEGMENTS, type Part, type Shape } from '../../../lib/desk/parts';
+import { crumpleScale, CYLINDER_SEGMENTS, type Part, type Shape, type UvRect } from '../../../lib/desk/parts';
 import { radians } from './units';
 
 /** Sides round and rows down a sphere: only the cricket ball, smooth at the size it is drawn. */
@@ -80,11 +80,28 @@ export function shapeGeometry(shape: Shape): BufferGeometry {
   }
 }
 
+/** A face points out of the box's front when its normal's z is above this. */
+const FRONT = 0.5;
+
+/**
+ * A printed box's texture coordinates (parts.ts): its region of the map on
+ * its front face, and the region's first corner on every other face.
+ */
+function printOn(geometry: BufferGeometry, [u0, v0, u1, v1]: UvRect): void {
+  const uv = geometry.getAttribute('uv');
+  const normal = geometry.getAttribute('normal');
+  for (let index = 0; index < uv.count; index += 1) {
+    const front = normal.getZ(index) > FRONT;
+    uv.setXY(index, front ? u0 + (u1 - u0) * uv.getX(index) : u0, front ? v0 + (v1 - v0) * uv.getY(index) : v0);
+  }
+}
+
 /** A part's shape, moved and turned to where it sits in its object, as unindexed triangles. */
-function placedGeometry({ shape, at, turn }: Part): BufferGeometry {
+function placedGeometry({ shape, at, turn, print }: Part): BufferGeometry {
   const shaped = shapeGeometry(shape);
   const geometry = shaped.index === null ? shaped : shaped.toNonIndexed();
   if (geometry !== shaped) shaped.dispose();
+  if (print !== undefined) printOn(geometry, print);
   const rotation = new Quaternion().setFromEuler(new Euler(...radians(turn)));
   return geometry.applyMatrix4(new Matrix4().compose(new Vector3(...at), rotation, new Vector3(1, 1, 1)));
 }

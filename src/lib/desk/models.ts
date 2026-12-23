@@ -11,7 +11,7 @@
  */
 import { add, boundsOf, scale, type Vec2, type Vec3 } from './geometry.ts';
 import { arc, ringArc, roundedRect } from './outlines.ts';
-import { box, cylinder, extrusion, lathe, partPoints, sphere, tiltX, type Part } from './parts.ts';
+import { box, cylinder, extrusion, lathe, partPoints, sphere, tiltX, type Part, type UvRect } from './parts.ts';
 import { PITCH_DEGREES } from './view.ts';
 
 const DEGREE = Math.PI / 180;
@@ -119,19 +119,28 @@ export function laptopParts(): Part[] {
   ];
 }
 
-// ---- Sticky notes (live numbers, later): stuck to the lid's right edge, half on the bezel ----
+// ---- Sticky notes (the live numbers, src/lib/desk/notes.ts): stuck to the lid's right edge, half on the bezel ----
 
-const NOTE_SIZE = 0.075;
+/** A note's side, in metres. */
+export const NOTE_SIZE = 0.075;
 const NOTES = [
   { across: 0.152, up: 0.137, spin: 4 },
   { across: 0.147, up: 0.066, spin: -3 },
 ] as const;
 
-/** In the laptop's frame, as the notes ride on its lid. */
+/** Where each note's face is on the notes' drawing (StickyNotes.tsx): its left half, then its right. */
+export const NOTE_SHEETS: readonly UvRect[] = [
+  [0, 0, 0.5, 1],
+  [0.5, 0, 1, 1],
+];
+
+/** In the laptop's frame, as the notes ride on its lid; each printed with its sheet of the notes' drawing. */
 export function stickyNoteParts(): Part[] {
-  return NOTES.map(({ across, up, spin }) =>
-    box('stickyNote', [NOTE_SIZE, NOTE_SIZE, 0.001], onLid(across, up, 0.0045), { turn: [-LAPTOP.lidTilt, 0, spin] }),
-  );
+  return NOTES.map(({ across, up, spin }, index) => {
+    const print = NOTE_SHEETS[index];
+    const turn: Vec3 = [-LAPTOP.lidTilt, 0, spin];
+    return box('stickyNote', [NOTE_SIZE, NOTE_SIZE, 0.001], onLid(across, up, 0.0045), print ? { turn, print } : { turn });
+  });
 }
 
 // ---- Notebook (Skills): closed, with a label and an elastic band ----

@@ -14,6 +14,7 @@
 import {
   addAfterEffect,
   addEffect,
+  advance,
   createRoot,
   extend,
   flushSync,
@@ -42,6 +43,7 @@ import { parseTheme, type Theme } from '../../../lib/theme';
 import { DESK_HOVER_EVENT, readHover, type DeskHover } from '../../../scripts/desk-hover';
 import { DESK_PANEL_EVENT, readPanel } from '../../../scripts/desk-panel-event';
 import { DESK_SIZE_EVENT, stageSize } from '../../../scripts/desk-stops';
+import { DESK_THEME_DRAWN_EVENT } from '../../../scripts/desk-theme-event';
 import { Desk } from './Desk';
 import { createDeskInput, type DeskInputStore } from './input';
 import { screenFontsReady } from './ScreenWindows';
@@ -110,6 +112,24 @@ async function buildDeskMeshes(): Promise<DeskMeshes> {
     meshes.push([id, objectMeshes(parts)]);
   }
   return new Map(meshes);
+}
+
+/**
+ * Follows the page's theme. The new lighting is drawn at once, in the task that changed the
+ * theme, and told to the page (DESK_THEME_DRAWN_EVENT): a view transition, the lamp's ink wipe,
+ * holds animation frames back until its update is done, so waiting for the next one would show
+ * the wipe's new colours over the old lighting. `advance` draws one frame and clears the one
+ * `show` asked for, so a theme change costs a single draw, with a transition or without.
+ * While the desk is still starting nothing is drawn (drawFirstFrame): its first frame shows the
+ * theme, and the page does not wait for a scene that has no frame yet (theme-toggle.ts).
+ */
+function followTheme(show: (change: Partial<View>) => void, drawing: () => boolean): void {
+  new MutationObserver(() => {
+    show({ theme: pageTheme() });
+    if (!drawing()) return;
+    advance(performance.now());
+    document.dispatchEvent(new Event(DESK_THEME_DRAWN_EVENT));
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }
 
 /** Where the pointer is on the stage. Only a pointer hover moves the glow, so only then is a frame drawn. */
@@ -275,10 +295,7 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
     },
     requestFrame,
   );
-  new MutationObserver(() => show({ theme: pageTheme() })).observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme'],
-  });
+  followTheme(show, () => frameloop === 'demand');
   motion.addEventListener('change', () => show({ reducedMotion: motion.matches }));
   stage.addEventListener(DESK_PANEL_EVENT, (event) => show({ panel: (event as CustomEvent<number | null>).detail }));
   followPointer(stage, input);

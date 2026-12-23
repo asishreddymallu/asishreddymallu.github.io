@@ -251,7 +251,38 @@ button:active {
   }
 }
 
-/* Theme switch without the lamp wipe: no transitions while switching. */
+/*
+ * The lamp's ink wipe (src/scripts/theme-toggle.ts): while html has `theme-wipe`, a theme
+ * switch is a same-page view transition. The old picture stays as it was and the new one
+ * is revealed by a circle growing from the control that was pressed (--wipe-x/-y/-r, from
+ * src/lib/theme-wipe.ts). 500 ms is WIPE_MS in that file, which the wipe's test holds it to.
+ * Titles named for the cross-page morph are left out, or they would cross-fade over the circle.
+ */
+html.theme-wipe::view-transition-old(root),
+html.theme-wipe::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-wipe::view-transition-new(root) {
+  animation: theme-wipe 500ms var(--ease-out) both;
+}
+
+html.theme-wipe [data-morph] {
+  view-transition-name: none !important;
+}
+
+@keyframes theme-wipe {
+  from {
+    clip-path: circle(0 at var(--wipe-x) var(--wipe-y));
+  }
+
+  to {
+    clip-path: circle(var(--wipe-r) at var(--wipe-x) var(--wipe-y));
+  }
+}
+
+/* However the theme switches, no transitions run for the change: the colours arrive together. */
 .theme-switching,
 .theme-switching *,
 .theme-switching *::before,

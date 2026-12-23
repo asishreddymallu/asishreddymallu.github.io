@@ -10,7 +10,9 @@
  * "demand"), and never while the page is on the shelf (src/scripts/desk-mode-watch.ts);
  * the screen's idle glow plays in CSS over it (src/lib/desk/idle.ts).
  * It starts in short tasks and never waits for the GPU inside one
- * (drawFirstFrame), so the page stays free while it loads.
+ * (drawFirstFrame), so the page stays free while it loads, and it never draws
+ * more than FRAMES_IN_FLIGHT frames ahead of the GPU (PacedDraw), so the page
+ * never waits long for one later either.
  */
 import {
   addAfterEffect,
@@ -20,6 +22,7 @@ import {
   extend,
   flushSync,
   invalidate,
+  useFrame,
   type RenderProps,
   type RootStore,
 } from '@react-three/fiber';
@@ -36,7 +39,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Stage } from '../../../lib/desk/framing';
-import { checkPrograms, gpuCaughtUp, nextTask } from '../../../lib/desk/gpu';
+import { checkPrograms, framePacer, gpuCaughtUp, nextTask, type FramePacer } from '../../../lib/desk/gpu';
 import { DESK_OBJECTS, type DeskObjectId } from '../../../lib/desk/layout';
 import { FOV_DEGREES } from '../../../lib/desk/view';
 import { stillStop } from '../../../lib/desk/shelf';
@@ -66,6 +69,28 @@ const CAMERA = { fov: FOV_DEGREES, near: NEAR, far: FAR } as const;
 
 /** How the root draws: not at all while the desk starts (drawFirstFrame), then each time it is asked to. */
 type Frameloop = 'never' | 'demand';
+
+/** After every other frame callback: R3F leaves drawing to a callback with a priority above 0. */
+const DRAW_PRIORITY = 1;
+
+/**
+ * Draws each frame the root is asked for, unless the GPU is still drawing
+ * FRAMES_IN_FLIGHT earlier ones (src/lib/desk/gpu.ts): then it asks for the
+ * next frame instead. The flight and the springs keep to the clock, so a
+ * skipped frame only shows fewer steps of them, never slower ones.
+ */
+function PacedDraw({ pacer }: { readonly pacer: FramePacer }) {
+  useFrame((state) => {
+    const context = webgl2(state.gl);
+    if (!pacer.ready(context)) {
+      state.invalidate();
+      return;
+    }
+    state.gl.render(state.scene, state.camera);
+    pacer.drawn(context);
+  }, DRAW_PRIORITY);
+  return null;
+}
 
 /**
  * The root's whole configuration. R3F resets every option a configure call
@@ -130,14 +155,16 @@ async function buildDeskMeshes(): Promise<DeskMeshes> {
  * theme, and told to the page (DESK_THEME_DRAWN_EVENT): a view transition, the lamp's ink wipe,
  * holds animation frames back until its update is done, so waiting for the next one would show
  * the wipe's new colours over the old lighting. `advance` draws one frame and clears the one
- * `show` asked for, so a theme change costs a single draw, with a transition or without.
+ * `show` asked for, so a theme change costs a single draw, with a transition or without, and it is
+ * drawn however far behind the GPU is (PacedDraw).
  * While the desk is still starting nothing is drawn (drawFirstFrame): its first frame shows the
  * theme, and the page does not wait for a scene that has no frame yet (theme-toggle.ts).
  */
-function followTheme(show: (change: Partial<View>) => void, drawing: () => boolean): void {
+function followTheme(show: (change: Partial<View>) => void, drawing: () => boolean, pacer: FramePacer): void {
   new MutationObserver(() => {
     show({ theme: pageTheme() });
     if (!drawing()) return;
+    pacer.drawNext();
     advance(performance.now());
     document.dispatchEvent(new Event(DESK_THEME_DRAWN_EVENT));
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -279,18 +306,22 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
   // A panel open as the scene mounts (a link opened it) starts the camera at its close-up.
   let view: View = { size, theme: pageTheme(), reducedMotion: motion.matches, panel: readPanel(stage) };
   const still = readStill(stage);
+  const pacer = framePacer();
   const render = () =>
     root.render(
-      <Desk
-        stage={view.size}
-        theme={view.theme}
-        reducedMotion={view.reducedMotion}
-        panel={view.panel}
-        still={still}
-        input={input}
-        windows={windows}
-        meshes={meshes}
-      />,
+      <>
+        <Desk
+          stage={view.size}
+          theme={view.theme}
+          reducedMotion={view.reducedMotion}
+          panel={view.panel}
+          still={still}
+          input={input}
+          windows={windows}
+          meshes={meshes}
+        />
+        <PacedDraw pacer={pacer} />
+      </>,
     );
   // R3F builds the scene for its first render at once, before render returns.
   const store = render();
@@ -305,10 +336,12 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
     (next) => {
       void root.configure(configuration(next, frameloop));
       show({ size: next });
+      // The new size cleared the canvas: this frame is drawn, so it never shows cleared.
+      pacer.drawNext();
     },
     requestFrame,
   );
-  followTheme(show, () => frameloop === 'demand');
+  followTheme(show, () => frameloop === 'demand', pacer);
   motion.addEventListener('change', () => show({ reducedMotion: motion.matches }));
   stage.addEventListener(DESK_PANEL_EVENT, (event) => show({ panel: (event as CustomEvent<number | null>).detail }));
   followPointer(stage, input);

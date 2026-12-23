@@ -9,6 +9,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { deskCamera, stopRect } from '../../src/lib/desk/framing';
 import { FLIGHT_BACK_MS, FLIGHT_OUT_MS } from '../../src/lib/desk/flight';
+import { FRAMES_IN_FLIGHT } from '../../src/lib/desk/gpu';
 import { DESK_STOPS } from '../../src/lib/desk/layout';
 import { growOrigin, PANEL_SECTIONS, panelLayout, panelOf } from '../../src/lib/desk/panels';
 import { THEMES } from '../../src/lib/theme';
@@ -73,6 +74,29 @@ function logDesk(): void {
     clear.call(this, mask);
   };
 }
+
+type HeldWindow = Window & { fencesHeld?: boolean };
+
+/**
+ * Lets a test hold every fence the scene sets unpassed, as a GPU that has
+ * fallen behind does (software WebGL on a busy machine), as an init script.
+ */
+function holdFences(): void {
+  const status = WebGL2RenderingContext.prototype.getSyncParameter;
+  WebGL2RenderingContext.prototype.getSyncParameter = function (
+    this: WebGL2RenderingContext,
+    sync: WebGLSync,
+    name: GLenum,
+  ): unknown {
+    if ((window as HeldWindow).fencesHeld && name === this.SYNC_STATUS) return this.UNSIGNALED;
+    return status.call(this, sync, name);
+  };
+}
+
+const setFencesHeld = (page: Page, held: boolean): Promise<void> =>
+  page.evaluate((value) => {
+    (window as HeldWindow).fencesHeld = value;
+  }, held);
 
 const logOf = (page: Page): Promise<DeskLog> =>
   page.evaluate(() => (window as LoggedWindow).deskLog ?? { frames: [], keys: [], clicks: [], scrolls: [] });
@@ -393,6 +417,52 @@ test.describe('on a desktop', () => {
     await still(page);
     const log = await logOf(page);
     expect(flightAfter(log, lastPress(log, 'Escape')).landed).toBeGreaterThanOrEqual(FLIGHT_BACK_MS);
+  });
+
+  test(`draws at most ${FRAMES_IN_FLIGHT} frames ahead of a GPU that has fallen behind, then catches up`, async ({
+    page,
+  }) => {
+    await page.addInitScript(logDesk);
+    await page.addInitScript(holdFences);
+    await openDesk(page);
+    await still(page);
+    await setFencesHeld(page, true);
+    const before = (await logOf(page)).frames.length;
+    await objectButton(page, 'Projects').dispatchEvent('click');
+    await expect(dialog(page)).toBeVisible();
+    // The flight asks for a frame at every refresh; queued past what the GPU has drawn, they would all be
+    // waited for at once when the page next shows the canvas (software compositing copies it back).
+    await page.waitForTimeout(FLIGHT_OUT_MS);
+    const held = (await logOf(page)).frames.length - before;
+    expect(held).toBeLessThanOrEqual(FRAMES_IN_FLIGHT);
+    await setFencesHeld(page, false);
+    await expect.poll(async () => (await logOf(page)).frames.length - before).toBeGreaterThan(held);
+  });
+
+  test('draws a theme change and a new stage size at once, even while the GPU is behind', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(logDesk);
+    await page.addInitScript(holdFences);
+    await openDesk(page);
+    await still(page);
+    await setFencesHeld(page, true);
+    // Enough frames for the scene to have FRAMES_IN_FLIGHT of its own on the GPU.
+    for (let frame = 0; frame < FRAMES_IN_FLIGHT; frame += 1) {
+      await objectButton(page, 'Projects').focus();
+      await objectButton(page, 'Skills').focus();
+    }
+    await still(page);
+    const before = (await logOf(page)).frames.length;
+    // The lamp's wipe shows the new lighting in the task that changed the theme.
+    await page.getByRole('banner').getByRole('button').click();
+    await expect.poll(async () => (await logOf(page)).frames.length).toBeGreaterThan(before);
+    await still(page);
+    const themed = (await logOf(page)).frames.length;
+    // A new size clears the canvas, so the frame it is applied in is drawn, never shown cleared.
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error('The desktop project sets a viewport');
+    await page.setViewportSize({ width: viewport.width - 120, height: viewport.height });
+    await expect.poll(async () => (await logOf(page)).frames.length).toBeGreaterThan(themed);
   });
 
   for (const theme of THEMES) {

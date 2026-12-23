@@ -17,6 +17,7 @@
     "assets": "node scripts/generate-brand-assets.mjs",
     "posters": "astro build && node scripts/generate-desk-posters.mjs",
     "fonts": "node scripts/subset-fonts.mjs",
+    "numbers": "node scripts/fetch-live-numbers.mjs",
     "resume-preview": "node scripts/generate-resume-preview.mjs",
     "lighthouse": "astro build && node scripts/lighthouse.mjs"
   },

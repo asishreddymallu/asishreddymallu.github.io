@@ -143,6 +143,13 @@ describe('data schemas', () => {
     expect(achievementSchema.safeParse({ ...base, kind: 'other' }).success).toBe(false);
   });
 
+  it('lets an achievement take its numbers from a live source, and only a known one', () => {
+    const base = { title: 'Codeforces Expert', kind: 'contest', order: 3 };
+    expect(achievementSchema.parse({ ...base, live: 'codeforces' }).live).toBe('codeforces');
+    expect(achievementSchema.parse(base).live).toBeUndefined();
+    expect(achievementSchema.safeParse({ ...base, live: 'github' }).success).toBe(false);
+  });
+
   it('accepts years and year-months on experience entries, and nothing else', () => {
     const base = { title: 'B.Tech', org: 'IIT Hyderabad', order: 1 };
     expect(experienceSchema.safeParse({ ...base, start: '2025', end: '2029' }).success).toBe(true);

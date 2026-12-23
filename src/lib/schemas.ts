@@ -12,6 +12,8 @@ const yearMonth = z
 
 export const ACCENTS = ['lamp', 'ball', 'screen'] as const;
 export const ACHIEVEMENT_KINDS = ['exam', 'contest', 'sport', 'hackathon'] as const;
+/** Where an achievement can take its numbers from at build time (src/lib/live-numbers.ts). */
+export const LIVE_SOURCES = ['codeforces'] as const;
 
 const SUMMARY_MAX_LENGTH = 160;
 const HEADLINE_MAX_LENGTH = 72;
@@ -110,6 +112,11 @@ export const achievementSchema = z.object({
   href: httpsUrl.optional(),
   order: z.number().int(),
   draft: z.boolean().default(false),
+  /**
+   * The live numbers this achievement shows: its title and detail come from
+   * them, and the title and detail written here are kept as the words they replace.
+   */
+  live: z.enum(LIVE_SOURCES).optional(),
 });
 
 export const experienceSchema = z.object({

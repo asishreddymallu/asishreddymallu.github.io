@@ -42,6 +42,7 @@ import type { Stage } from '../../../lib/desk/framing';
 import { checkPrograms, framePacer, gpuCaughtUp, nextTask, type FramePacer } from '../../../lib/desk/gpu';
 import { DESK_OBJECTS, type DeskObjectId } from '../../../lib/desk/layout';
 import { FOV_DEGREES } from '../../../lib/desk/view';
+import { notesRollMs, parseNotes, type StageNotes } from '../../../lib/desk/notes';
 import { stillStop } from '../../../lib/desk/shelf';
 import { parseWindows, type ProjectWindow } from '../../../lib/desk/windows';
 import { parseTheme, type Theme } from '../../../lib/theme';
@@ -54,6 +55,7 @@ import { Desk } from './Desk';
 import { createDeskInput, type DeskInputStore } from './input';
 import { screenFontsReady } from './ScreenWindows';
 import { objectMeshes, type DeskMeshes, type MaterialMesh } from './shapes';
+import { notesFontsReady } from './StickyNotes';
 
 extend({ DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, PointLight, SpotLight });
 
@@ -115,6 +117,8 @@ interface View {
   readonly reducedMotion: boolean;
   /** The stop whose panel is open, by its index in DESK_STOPS, or null. */
   readonly panel: number | null;
+  /** Whether the scene is on show over its poster, so the sticky notes roll to today's numbers. */
+  readonly notesLive: boolean;
 }
 
 /**
@@ -138,6 +142,39 @@ function stageWindows(stage: HTMLElement): ProjectWindow[] {
   const listed = stage.dataset['deskProjects'];
   if (listed === undefined) throw new Error('The desk stage lists no projects for the laptop screen.');
   return parseWindows(JSON.parse(listed));
+}
+
+/** The live numbers the page gives the stage (DeskStage.astro) for the sticky notes: the posters', and today's. */
+function stageNotes(stage: HTMLElement): StageNotes {
+  const given = stage.dataset['deskNotes'];
+  if (given === undefined) throw new Error('The desk stage gives no numbers for the sticky notes.');
+  return parseNotes(JSON.parse(given));
+}
+
+/** How long the scene's fade over its poster may take (--dur-base, and some) before the notes roll anyway. */
+const FADE_WAIT_MS = 600;
+
+/**
+ * Resolves once the scene is on show: the stage is ready (desk-loader.ts) and
+ * the canvas has faded in over its poster, or FADE_WAIT_MS after it began to.
+ */
+function sceneShown(stage: HTMLElement, canvas: HTMLCanvasElement): Promise<void> {
+  return new Promise((resolve) => {
+    const fading = () => {
+      canvas.addEventListener('transitionend', () => resolve(), { once: true });
+      setTimeout(resolve, FADE_WAIT_MS);
+    };
+    if (stage.dataset['deskState'] === 'ready') {
+      fading();
+      return;
+    }
+    const watch = new MutationObserver(() => {
+      if (stage.dataset['deskState'] !== 'ready') return;
+      watch.disconnect();
+      fading();
+    });
+    watch.observe(stage, { attributes: true, attributeFilter: ['data-desk-state'] });
+  });
 }
 
 /** Every desk object's meshes, each object's built in a task of its own: together they take too long for one. */
@@ -289,8 +326,9 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
   const size = stageSize(stage);
   if (!size) throw new Error('The desk stage has no size to draw at.');
   const windows = stageWindows(stage);
-  // The laptop screen's windows are drawn as the scene is built, in the site's fonts.
-  const fonts = screenFontsReady();
+  const notes = stageNotes(stage);
+  // The laptop screen's windows and the sticky notes are drawn as the scene is built, in the site's fonts.
+  const fonts = Promise.all([screenFontsReady(), notesFontsReady()]);
   const root = createRoot(canvas);
   // Nothing is drawn before the first frame, and that frame shows every change made meanwhile.
   let frameloop: Frameloop = 'never';
@@ -304,7 +342,10 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
   const motion = matchMedia(REDUCED_MOTION);
   const input = createDeskInput(requestFrame, { hover: readHover(stage) });
   // A panel open as the scene mounts (a link opened it) starts the camera at its close-up.
-  let view: View = { size, theme: pageTheme(), reducedMotion: motion.matches, panel: readPanel(stage) };
+  let view: View = { size, theme: pageTheme(), reducedMotion: motion.matches, panel: readPanel(stage), notesLive: false };
+  // The sticky notes roll only if this build's numbers differ from the poster's, and not with reduced
+  // motion, where the first frame already shows this build's (StickyNotes.tsx); otherwise the scene is left alone.
+  const notesRoll = !view.reducedMotion && notesRollMs(notes.poster, notes.now) > 0;
   const still = readStill(stage);
   const pacer = framePacer();
   const render = () =>
@@ -318,6 +359,8 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
           still={still}
           input={input}
           windows={windows}
+          notes={notes}
+          notesLive={view.notesLive}
           meshes={meshes}
         />
         <PacedDraw pacer={pacer} />
@@ -350,6 +393,8 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
     // R3F draws a frame whenever its configuration changes, so this draws the first one.
     await root.configure(configuration(view.size, frameloop));
   });
+  // The first frame shows the poster's numbers on the sticky notes; once it has faded in over the poster, they roll to today's.
+  if (notesRoll) void sceneShown(stage, canvas).then(() => show({ notesLive: true }));
   // On the shelf the canvas is hidden and nothing is drawn; back on the desk, one frame shows every change made meanwhile.
   const followMode = () => {
     const next: Frameloop = currentDeskMode() === 'desk' ? 'demand' : 'never';

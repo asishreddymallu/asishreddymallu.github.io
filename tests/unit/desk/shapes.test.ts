@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { objectMeshes } from '../../../src/components/desk/scene/shapes';
 import { boundsOf, sub, type Vec2, type Vec3 } from '../../../src/lib/desk/geometry';
 import { DESK_OBJECTS } from '../../../src/lib/desk/layout';
-import { box, cylinder, extrusion, lathe, partPoints, sphere, type Part } from '../../../src/lib/desk/parts';
+import { NOTE_SHEETS } from '../../../src/lib/desk/models';
+import { box, cylinder, extrusion, lathe, partPoints, sphere, type Part, type UvRect } from '../../../src/lib/desk/parts';
 
 const triangles = (geometry: BufferGeometry): number =>
   (geometry.index?.count ?? geometry.getAttribute('position').count) / 3;
@@ -130,5 +131,61 @@ describe('merged objects', () => {
     expect(screen.geometry.hasAttribute('uv')).toBe(true);
     const mixed = only(objectMeshes([box('paper', [1, 1, 1], [0, 0, 0]), lathe('paper', CUP, [2, 0, 0])]));
     expect(mixed.geometry.hasAttribute('uv')).toBe(false);
+  });
+});
+
+describe('printed boxes', () => {
+  const SIZE: Vec3 = [0.2, 0.1, 0.001];
+  const RIGHT_HALF: UvRect = [0.5, 0, 1, 1];
+
+  /** Each corner's texture coordinates, and whether it is on the front face (its normal along +z, unturned). */
+  function corners(geometry: BufferGeometry): { position: Vec3; uv: Vec2; front: boolean }[] {
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const uv = geometry.getAttribute('uv');
+    return Array.from({ length: position.count }, (_, index) => ({
+      position: [position.getX(index), position.getY(index), position.getZ(index)] as Vec3,
+      uv: [uv.getX(index), uv.getY(index)] as Vec2,
+      front: normal.getZ(index) > 0.5,
+    }));
+  }
+
+  it('shows its region of the map on its front face, the right way up', () => {
+    const { geometry } = only(objectMeshes([box('stickyNote', SIZE, [0, 0, 0], { print: RIGHT_HALF })]));
+    const front = corners(geometry).filter(({ front }) => front);
+    expect(front).toHaveLength(6);
+    for (const { position, uv } of front) {
+      // Left to right across the region, and bottom to top, as a canvas texture is drawn the right way up.
+      expect(uv[0]).toBeCloseTo(0.5 + 0.5 * (position[0] / SIZE[0] + 0.5), 6);
+      expect(uv[1]).toBeCloseTo(position[1] / SIZE[1] + 0.5, 6);
+    }
+  });
+
+  it("shows only the region's first corner, blank paper, on every other face", () => {
+    const { geometry } = only(objectMeshes([box('stickyNote', SIZE, [0, 0, 0], { print: RIGHT_HALF })]));
+    const sides = corners(geometry).filter(({ front }) => !front);
+    expect(sides).toHaveLength(30);
+    for (const { uv } of sides) expect(uv).toEqual([0.5, 0]);
+  });
+
+  it('keeps each part its own region when printed parts are turned and merged', () => {
+    const left = box('stickyNote', SIZE, [0, 0, 0], { turn: [-10, 0, 4], print: [0, 0, 0.5, 1] });
+    const right = box('stickyNote', SIZE, [1, 0, 0], { turn: [-10, 0, -3], print: RIGHT_HALF });
+    const { geometry } = only(objectMeshes([left, right]));
+    const uv = geometry.getAttribute('uv');
+    const first = Array.from({ length: 36 }, (_, index) => uv.getX(index));
+    const second = Array.from({ length: 36 }, (_, index) => uv.getX(36 + index));
+    expect(Math.max(...first)).toBeCloseTo(0.5, 6);
+    expect(Math.min(...second)).toBeCloseTo(0.5, 6);
+  });
+
+  it('is a plain box: a bevelled one has no texture coordinates to print with', () => {
+    expect(() => box('stickyNote', SIZE, [0, 0, 0], { bevel: 0.001, print: RIGHT_HALF })).toThrow(/bevel/);
+  });
+
+  it('prints each sticky note on its own sheet of the notes’ map', () => {
+    const notes = DESK_OBJECTS.find(({ id }) => id === 'sticky-notes');
+    expect(notes?.parts.map(({ print }) => print)).toEqual(NOTE_SHEETS);
+    expect(only(objectMeshes(notes?.parts ?? [])).geometry.hasAttribute('uv')).toBe(true);
   });
 });

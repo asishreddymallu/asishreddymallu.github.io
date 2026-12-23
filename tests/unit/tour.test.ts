@@ -7,9 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { deskCamera, stopRect, type Rect, type Stage } from '../../src/lib/desk/framing';
 import { DESK_STOPS } from '../../src/lib/desk/layout';
 import { PANEL_IDS, PANEL_INSET_PX, panelCamera, panelLayout, stopOf } from '../../src/lib/desk/panels';
+import { CODEFORCES_RANKS } from '../../src/lib/live-numbers';
 import {
   CARD,
   cardRect,
+  fillCaption,
   moveTour,
   PILL,
   pillClear,
@@ -65,7 +67,7 @@ describe('the tour stops', () => {
 
 describe('the words on each card', () => {
   it('are the ones the plan was approved with', () => {
-    expect(TOUR_STEPS.map(({ caption }) => caption)).toEqual([
+    expect(TOUR_STEPS.map(({ caption }) => fillCaption(caption, 'expert'))).toEqual([
       'Each window is a project. Open one to see how it was built.',
       'Skills, each backed by the project that proves it.',
       'JEE Advanced AIR 673, Codeforces Expert, and the hackathons.',
@@ -74,16 +76,36 @@ describe('the words on each card', () => {
     ]);
   });
 
-  it('are one sentence, or two short ones, with no dashes', () => {
-    for (const { caption } of TOUR_STEPS) {
-      const parts = sentences(caption);
-      expect(parts.length, caption).toBeLessThanOrEqual(2);
-      for (const part of parts) {
-        expect(part, caption).toMatch(/[.!?]$/);
-        expect(part.length, caption).toBeLessThanOrEqual(70);
+  it('name the best Codeforces rank the live numbers show', () => {
+    const trophies = TOUR_STEPS.find(({ panel }) => panel === 'achievements')?.caption ?? '';
+    expect(fillCaption(trophies, 'master')).toBe('JEE Advanced AIR 673, Codeforces Master, and the hackathons.');
+    expect(fillCaption(trophies, 'candidate master')).toBe('JEE Advanced AIR 673, Codeforces Candidate Master, and the hackathons.');
+  });
+
+  it('shorten a rank as Codeforces players do where its full name would make the sentence too long', () => {
+    const trophies = TOUR_STEPS.find(({ panel }) => panel === 'achievements')?.caption ?? '';
+    expect(fillCaption(trophies, 'international grandmaster')).toBe('JEE Advanced AIR 673, Codeforces IGM, and the hackathons.');
+    expect(fillCaption(trophies, 'legendary grandmaster')).toBe('JEE Advanced AIR 673, Codeforces LGM, and the hackathons.');
+  });
+
+  it('leave a caption that names no rank as it is', () => {
+    expect(fillCaption('Skills, each backed by the project that proves it.', 'expert')).toBe(
+      'Skills, each backed by the project that proves it.',
+    );
+  });
+
+  it('are one sentence, or two short ones, with no dashes, whatever the rank', () => {
+    for (const rank of CODEFORCES_RANKS)
+      for (const { caption: written } of TOUR_STEPS) {
+        const caption = fillCaption(written, rank);
+        const parts = sentences(caption);
+        expect(parts.length, caption).toBeLessThanOrEqual(2);
+        for (const part of parts) {
+          expect(part, caption).toMatch(/[.!?]$/);
+          expect(part.length, caption).toBeLessThanOrEqual(70);
+        }
+        expect(caption, caption).not.toMatch(/[\u2013\u2014{}]/);
       }
-      expect(caption, caption).not.toMatch(/[\u2013\u2014]/);
-    }
   });
 });
 

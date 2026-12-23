@@ -7,6 +7,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseLiveNumbers } from '../live-numbers.ts';
+import { noteNumbers } from './notes.ts';
 
 /** Bump when something outside POSTER_INPUTS changes how the posters look, so they are marked stale. */
 export const POSTER_VERSION = 1;
@@ -34,6 +36,18 @@ const WINDOW_FIELDS: ReadonlySet<string> = new Set([
   'draft',
   'sticker',
 ]);
+
+/**
+ * The committed live numbers, which the posters' sticky notes show
+ * (src/lib/desk/notes.ts). Only what the notes show counts, so the day the
+ * numbers were fetched, which changes with every refresh, leaves the posters as they are.
+ */
+export const POSTER_NUMBERS = 'src/data/live-numbers.json';
+
+/** What the sticky notes show of a live-numbers cache, `source` its JSON; throws if the build would reject it. */
+export function noteFields(source: string): string {
+  return JSON.stringify(noteNumbers(parseLiveNumbers(JSON.parse(source)).codeforces));
+}
 
 /** The files at `path`, or under it if it is a folder, in an order that is the same on every machine. */
 function filesAt(root: string, path: string): string[] {
@@ -69,5 +83,6 @@ export function posterFingerprint(root: string): string {
   for (const path of filesAt(root, POSTER_PROJECTS).filter((file) => /\.mdx?$/.test(file))) {
     hash.update(`${path}\n${windowFrontmatter(readFileSync(join(root, path), 'utf8'))}\n`);
   }
+  hash.update(`${POSTER_NUMBERS}\n${noteFields(readFileSync(join(root, POSTER_NUMBERS), 'utf8'))}\n`);
   return hash.digest('hex');
 }

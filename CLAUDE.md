@@ -16,7 +16,7 @@ The full design system is in `DESIGN.md`. Read it before any UI work and follow 
 - Projects live in `src/content/projects/*.md`. One file = one laptop window (with its sticker chip) + one case-study page. Never hard-code projects in components.
 - Only real projects with code or a demo. Do not show the old placeholder cards (DSA Visualizer, AI Resume Analyzer, CP Tracker, RC car without photos).
 - Keep the existing Q&A answers almost word for word.
-- Live numbers (Codeforces rating, GitHub repos) are fetched at build time, never at page load.
+- Live numbers (Codeforces best and current rating, rated contests) are fetched at build time, never at page load. The solved count is left out: no API count matches the profile's.
 
 ## Workflow (ECC)
 - `/ecc:plan` before each feature; build one feature at a time; `/code-review` before every commit.

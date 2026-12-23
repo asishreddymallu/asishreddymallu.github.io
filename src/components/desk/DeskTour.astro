@@ -7,14 +7,19 @@
  * (src/lib/tour.ts, src/data/tour.ts) in it, and the camera shows the object in
  * the free area beside it.
  */
-import { CARD } from '../../lib/tour';
+import { liveNumbers } from '../../lib/astro/live-numbers';
+import { CARD, fillCaption, TOUR_STEPS } from '../../lib/tour';
 import Icon from '../quick/Icon.astro';
+
+/** Each stop's sentence with the live numbers' best rank written in: the script shows them in turn. */
+const captions = TOUR_STEPS.map(({ caption }) => fillCaption(caption, liveNumbers().codeforces.maxRank));
 ---
 
 <dialog
   class="tour"
   data-desk-tour
   data-lenis-prevent
+  data-tour-captions={JSON.stringify(captions)}
   aria-labelledby="tour-title"
   style={`--tour-max-height: ${CARD.maxHeight}px`}
 >

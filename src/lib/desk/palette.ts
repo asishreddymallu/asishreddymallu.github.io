@@ -134,8 +134,30 @@ export function glow(hex: string, factor: number): string {
   return toHex(parseHex(hex).map((c) => toLinear(c) * factor) as unknown as Rgb);
 }
 
+/**
+ * What to print on paper of colour `paper` so it shows as `ink`, as `#RRGGBB`:
+ * a material's colour multiplies its map in linear light, so this is `ink`
+ * over `paper`, channel by channel. `ink` must be no lighter than the paper in
+ * any channel; where it is, the print is white there.
+ */
+export function printedOn(ink: string, paper: string): string {
+  const under = parseHex(paper).map(toLinear);
+  return toHex(parseHex(ink).map((c, channel) => toLinear(c) / (under[channel] ?? 1)) as unknown as Rgb);
+}
+
+/** `printed` as it shows on `paper`, their product in linear light; as `#RRGGBB`. */
+export function laidOn(printed: string, paper: string): string {
+  const under = parseHex(paper).map(toLinear);
+  return toHex(parseHex(printed).map((c, channel) => toLinear(c) * (under[channel] ?? 1)) as unknown as Rgb);
+}
+
+/** A grey of `share` in linear light (0 black, 1 white), as `#RRGGBB`: printed, it darkens paper by that share. */
+export function linearGrey(share: number): string {
+  return toHex([share, share, share]);
+}
+
 /** WCAG's relative luminance of a `#RRGGBB` colour, from 0 (black) to 1 (white). */
-function luminance(hex: string): number {
+export function luminance(hex: string): number {
   const [r, g, b] = parseHex(hex).map(toLinear) as unknown as Rgb;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }

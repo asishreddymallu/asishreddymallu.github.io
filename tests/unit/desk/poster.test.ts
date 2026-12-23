@@ -32,7 +32,9 @@ import {
   type PosterPlacement,
 } from '../../../src/lib/desk/poster';
 import {
+  noteFields,
   POSTER_INPUTS,
+  POSTER_NUMBERS,
   POSTER_PROJECTS,
   posterFingerprint,
   windowFrontmatter,
@@ -264,6 +266,35 @@ describe('windowFrontmatter', () => {
   });
 });
 
+describe('noteFields', () => {
+  const CODEFORCES = {
+    handle: 'Asish_Uchiha',
+    rating: 1579,
+    rank: 'specialist',
+    maxRating: 1683,
+    maxRank: 'expert',
+    solved: 648,
+    contests: 28,
+    fetchedAt: '2026-12-23T00:30:00.000Z',
+  };
+  const cache = (fields: Record<string, unknown> = {}) => JSON.stringify({ codeforces: { ...CODEFORCES, ...fields } }, null, 2);
+
+  it('changes when a number or rank the sticky notes show changes', () => {
+    const before = noteFields(cache());
+    for (const change of [{ maxRating: 1700 }, { rating: 1600 }, { rank: 'expert' }, { solved: 655 }, { contests: 29 }, { solved: null }])
+      expect(noteFields(cache(change)), JSON.stringify(change)).not.toBe(before);
+  });
+
+  it('stays the same when only the day the numbers were fetched changes, so a daily build leaves the posters as they are', () => {
+    expect(noteFields(cache({ fetchedAt: '2026-12-24T00:30:00.000Z' }))).toBe(noteFields(cache()));
+    expect(noteFields(JSON.stringify({ codeforces: CODEFORCES }))).toBe(noteFields(cache()));
+  });
+
+  it('rejects a cache the build would reject', () => {
+    expect(() => noteFields(cache({ contests: 0 }))).toThrow(/contests/);
+  });
+});
+
 describe('the committed posters', () => {
   const manifest = JSON.parse(readFileSync(join(ROOT, 'scripts/desk-poster-manifest.json'), 'utf8')) as {
     fingerprint: string;
@@ -275,7 +306,7 @@ describe('the committed posters', () => {
 
   it('are fingerprinted from files and folders that exist', () => {
     expect(POSTER_INPUTS.length).toBeGreaterThan(0);
-    for (const input of [...POSTER_INPUTS, POSTER_PROJECTS]) expect(existsSync(join(ROOT, input)), input).toBe(true);
+    for (const input of [...POSTER_INPUTS, POSTER_PROJECTS, POSTER_NUMBERS]) expect(existsSync(join(ROOT, input)), input).toBe(true);
   });
 
   it.each(

@@ -218,6 +218,14 @@ const cycle = profile.heroWords.length * SECONDS_PER_WORD;
     padding-block: var(--space-2);
   }
 
+  /*
+   * Above the phone's shelf (DESIGN.md §6) the shelf follows closely, so the
+   * laptop's still starts within the first screen at 375 by 667.
+   */
+  :global(html[data-desk-mode='shelf']) .on-desk {
+    padding-block-end: var(--space-5);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .rise {
       animation: none;

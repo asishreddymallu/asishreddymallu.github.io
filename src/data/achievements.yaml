@@ -17,12 +17,15 @@
   detail: All India Rank 1233
   year: 2025
 
+# Its title and detail come from the live numbers (src/data/live-numbers.json),
+# fetched at each build; the words here are what they replace.
 - id: codeforces-expert
   order: 3
   kind: contest
   title: Codeforces Expert
   detail: Maximum rating 1683, handle Asish_Uchiha
   href: https://codeforces.com/profile/Asish_Uchiha
+  live: codeforces
 
 - id: handball-nationals
   order: 4

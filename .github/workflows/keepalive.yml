@@ -1,0 +1,37 @@
+# Keep the daily rebuild scheduled (DESIGN.md §7).
+# GitHub turns a public repository's schedules off after 60 days with no
+# activity in it. Once a month this pushes an empty commit to main, only if
+# main has been quiet for QUIET_DAYS or more: a run can come up to 31 days
+# after the last, and 20 + 31 is under 60. A push with GITHUB_TOKEN starts no
+# other workflow, so it deploys nothing.
+# Actions are pinned to commit SHAs; the comment shows the release tag.
+name: Keep the schedule alive
+
+on:
+  schedule:
+    - cron: '0 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    if: github.repository == 'asishreddymallu/asishreddymallu.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Push an empty commit if main has been quiet
+        env:
+          QUIET_DAYS: '20'
+        run: |
+          quiet=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          if [ "$quiet" -lt "$QUIET_DAYS" ]; then
+            echo "The last commit is $quiet days old: nothing to do."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --allow-empty -m 'chore: keep the daily rebuild scheduled'
+          git push

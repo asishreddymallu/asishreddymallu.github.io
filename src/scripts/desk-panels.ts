@@ -28,7 +28,8 @@ import {
   type PanelId,
   type PanelLink,
 } from '../lib/desk/panels';
-import { announcePanel } from './desk-panel-event';
+import { announcePanel, DESK_OPEN_PANEL_EVENT, type DeskOpenRequest } from './desk-panel-event';
+import { lockPage, unlockPage } from './desk-page-lock';
 import { DESK_SIZE_EVENT, stageSize } from './desk-stops';
 import { jumpToTop } from './smooth-scroll';
 
@@ -38,11 +39,6 @@ const GROWN_FROM = 0.95;
 const HISTORY_KEY = 'deskPanel';
 /** On <html>: the panel address DeskMode.astro held back as the page loaded. */
 const HELD_KEY = 'deskOpen';
-/**
- * On <html> while a panel is open, so the page under it stays put (DeskPanel.astro):
- * 'gutter' where the page's scrollbar takes room, which is then kept for it.
- */
-const OPEN_KEY = 'panelOpen';
 
 interface Moved {
   readonly section: HTMLElement;
@@ -165,7 +161,7 @@ export function watchDeskPanels(stage: HTMLElement): void {
     for (const { section, mark } of moved) mark.replaceWith(section);
     resume.hidden = true;
     dialog.removeAttribute('aria-labelledby');
-    delete root.dataset[OPEN_KEY];
+    unlockPage();
     if (giveFocusBack && trigger?.isConnected) trigger.focus({ preventScroll: true });
   };
 
@@ -179,8 +175,7 @@ export function watchDeskPanels(stage: HTMLElement): void {
     if (!stageSize(stage)) return;
     const stop = stopOf(link.panel);
     jumpToTop();
-    // Measured before the page stops scrolling, which takes a classic scrollbar away.
-    root.dataset[OPEN_KEY] = innerWidth > root.clientWidth ? 'gutter' : '';
+    lockPage();
     place(stop);
     const moved = moveIn(link.panel);
     resume.hidden = link.panel !== 'resume';
@@ -238,6 +233,12 @@ export function watchDeskPanels(stage: HTMLElement): void {
     if (!target) return;
     event.preventDefault();
     open(target, link, true, true);
+  });
+
+  // The tour's "Open" and "Get in touch": the panel grows in from the camera's own view, so nothing flies.
+  stage.addEventListener(DESK_OPEN_PANEL_EVENT, (event) => {
+    const { panel, trigger } = (event as CustomEvent<DeskOpenRequest>).detail;
+    open({ panel, section: panel }, trigger, true, true);
   });
 
   closer.addEventListener('click', () => close(false, true));

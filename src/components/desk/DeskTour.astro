@@ -1,0 +1,235 @@
+---
+/**
+ * The guided tour's caption card (DESIGN.md §1 and §5): one dialog, paper like
+ * the panel's, docked in the column the shown object's panel would take and
+ * grown from the "Take the tour" pill by src/scripts/desk-tour.ts. It has no
+ * words of its own: the script puts each stop's name, sentence and controls
+ * (src/lib/tour.ts, src/data/tour.ts) in it, and the camera shows the object in
+ * the free area beside it.
+ */
+import { CARD } from '../../lib/tour';
+import Icon from '../quick/Icon.astro';
+---
+
+<dialog
+  class="tour"
+  data-desk-tour
+  data-lenis-prevent
+  aria-labelledby="tour-title"
+  style={`--tour-max-height: ${CARD.maxHeight}px`}
+>
+  <div class="story" data-tour-story aria-live="polite" aria-atomic="true">
+    <p class="count" data-tour-count></p>
+    <h2 id="tour-title" data-tour-title></h2>
+    <p class="caption" data-tour-caption></p>
+  </div>
+  <button type="button" class="skip" data-tour-skip>Skip tour</button>
+  <div class="actions">
+    <button type="button" class="open" data-tour-open>
+      <span data-tour-open-label></span>
+      <Icon name="arrow" size={16} />
+    </button>
+    <div class="steps">
+      <button type="button" class="back" data-tour-back>Back</button>
+      <button type="button" class="next" data-tour-next>Next</button>
+    </div>
+  </div>
+  <a class="touch" href="#contact" data-tour-contact hidden>
+    Get in touch
+    <Icon name="arrow" size={16} />
+  </a>
+</dialog>
+
+<style>
+  /*
+   * Placed and grown by desk-tour.ts, in viewport pixels. Paper, as the
+   * panel is: the page's grain shows through the surface as strongly as it
+   * does on the page.
+   */
+  .tour {
+    position: fixed;
+    inset: auto;
+    top: var(--tour-top, 0);
+    left: var(--tour-left, 0);
+    box-sizing: border-box;
+    width: var(--tour-width, 0);
+    height: auto;
+    max-width: none;
+    max-height: var(--tour-max-height);
+    margin: 0;
+    padding: var(--space-5);
+    overflow: auto;
+    overscroll-behavior: contain;
+    color: var(--text);
+    background:
+      linear-gradient(
+        oklch(from var(--surface) l c h / calc(1 - var(--grain-opacity))),
+        oklch(from var(--surface) l c h / calc(1 - var(--grain-opacity)))
+      ),
+      var(--grain-image),
+      var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-panel);
+    transform-origin: var(--grow-x, 50%) var(--grow-y, 50%);
+    /*
+     * The card's place is set by script and never eased by CSS (its moves are the Web Animations
+     * the script runs). Without this, reduced motion's 0.01ms transition on every property
+     * would draw the card a frame at the corner before it settles in its column.
+     */
+    transition: none !important;
+  }
+
+  .tour[open] {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+  }
+
+  /* The desk beside the card stays in view. */
+  .tour::backdrop {
+    background: none;
+  }
+
+  .tour [hidden] {
+    display: none;
+  }
+
+  .story {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  /* The step count shares the row Skip tour sits in, on one left edge with the words below. */
+  .count {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -8px 0 -8px;
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-variant-numeric: slashed-zero;
+  }
+
+  h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+  }
+
+  .caption {
+    max-width: 34ch;
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  .skip {
+    position: absolute;
+    top: calc(var(--space-5) - 8px);
+    right: calc(var(--space-5) - var(--space-1));
+    min-height: 44px;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .skip:hover {
+    color: var(--text);
+  }
+
+  /*
+   * Open on the left, Back and Next on the right, in one row where they fit. A long name ("Open
+   * Achievements") leaves them no room: the pair then wraps below it, still on the right.
+   */
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-3);
+  }
+
+  .steps {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: auto;
+  }
+
+  .open,
+  .touch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: oklch(from var(--text) l c h / 0.35);
+    text-underline-offset: 4px;
+    transition:
+      text-decoration-color var(--dur-fast) var(--ease-out),
+      scale var(--dur-fast) var(--ease-out);
+  }
+
+  .open:hover,
+  .touch:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .back {
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    transition: scale var(--dur-fast) var(--ease-out);
+  }
+
+  /* The one filled control: the main step forward, as Résumé is the hero's. */
+  .next {
+    min-height: 48px;
+    padding: 0 var(--space-5);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--lamp);
+    color: var(--on-lamp);
+    font-weight: 700;
+    box-shadow:
+      0 1px 0 oklch(from var(--lamp) calc(l - 0.18) c h),
+      0 10px 24px -12px oklch(from var(--lamp) calc(l - 0.2) c h / 0.7);
+    transition:
+      scale var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out);
+  }
+
+  .next:hover {
+    box-shadow:
+      0 1px 0 oklch(from var(--lamp) calc(l - 0.18) c h),
+      0 14px 28px -12px oklch(from var(--lamp) calc(l - 0.2) c h / 0.85);
+  }
+
+  .back:active,
+  .next:active {
+    scale: 0.97;
+  }
+
+  /* The last step's second row: "Get in touch" under the buttons, on the card's left edge. */
+  .touch {
+    justify-self: start;
+    margin-top: calc(-1 * var(--space-2));
+  }
+</style>

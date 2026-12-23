@@ -9,7 +9,9 @@
  * screen's idle glow is a CSS layer over the canvas, placed on the drawn
  * screen by desk-stops.ts, so the scene never redraws while idle. The stage
  * lists the published projects for the scene, which draws a window for each
- * on the laptop screen (src/lib/desk/windows.ts).
+ * on the laptop screen (src/lib/desk/windows.ts). A "Take the tour" pill at
+ * the bottom centre, shown once the live desk is ready and while no panel or
+ * tour is open, starts the guided tour (DeskTour.astro, src/scripts/desk-tour.ts).
  * What shows depends on the mode DeskMode.astro puts on <html>:
  * - desk: all of it, filling the screen below the top bar (held upright, no taller than
  *   PORTRAIT_STAGE_HEIGHT_RATIO of its width);
@@ -33,8 +35,11 @@ import {
 import { projectWindow, type ProjectWindow } from '../../lib/desk/windows';
 import { getPublishedProjects } from '../../lib/astro/collections';
 import { THEMES, type Theme } from '../../lib/theme';
+import { PILL } from '../../lib/tour';
 import { withBase } from '../../lib/url';
+import Icon from '../quick/Icon.astro';
 import DeskPanel from './DeskPanel.astro';
+import DeskTour from './DeskTour.astro';
 
 /** What each project's window on the laptop screen shows, in the order the site lists them. */
 const windows: ProjectWindow[] = (await getPublishedProjects()).map(({ data }) => projectWindow(data));
@@ -69,11 +74,17 @@ const posterVars: [string, string][] = [
   ['--phone-poster-size', PHONE_POSTER_COVER.size],
   ['--phone-poster-position', PHONE_POSTER_COVER.position],
 ];
-/** How long the camera takes to fly home, so what it hid comes back as it lands, and how tall an upright stage is. */
+/**
+ * How long the camera takes to fly home, so what it hid comes back as it lands, how tall an
+ * upright stage is, and the tour pill's size and its place above the stage's bottom edge.
+ */
 const stageVars: [string, string][] = [
   ...posterVars,
   ['--flight-back', `${FLIGHT_BACK_MS}ms`],
   ['--portrait-stage-ratio', String(PORTRAIT_STAGE_HEIGHT_RATIO)],
+  ['--tour-pill-width', `${PILL.width}px`],
+  ['--tour-pill-height', `${PILL.height}px`],
+  ['--tour-pill-bottom', `${PILL.bottom}px`],
 ];
 const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join('; ');
 ---
@@ -113,9 +124,14 @@ const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join(';
       )
     }
   </nav>
+  <button type="button" class="tour-start" data-desk-tour-start aria-haspopup="dialog">
+    Take the tour
+    <Icon name="arrow" size={16} />
+  </button>
   <p class="tip" data-desk-tip aria-hidden="true"></p>
   <p class="note container">Explore on desktop or use <a href={withBase('/quick/')}>Quick view</a></p>
   <DeskPanel id={PANEL_ID} />
+  <DeskTour />
 </div>
 
 <script>
@@ -123,6 +139,7 @@ const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join(';
   import { startDesk } from '../../scripts/desk-loader';
   import { watchDeskPanels } from '../../scripts/desk-panels';
   import { placeDeskStops } from '../../scripts/desk-stops';
+  import { watchDeskTour } from '../../scripts/desk-tour';
 
   const stage = document.querySelector<HTMLElement>('[data-desk]');
   if (stage && document.documentElement.dataset['deskMode'] === 'desk') {
@@ -130,6 +147,7 @@ const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join(';
     watchDeskHover(stage);
     // Before the scene starts, so a scene that mounts with a panel open starts at its close-up.
     watchDeskPanels(stage);
+    watchDeskTour(stage);
     startDesk(stage);
   }
 </script>
@@ -142,6 +160,7 @@ const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join(';
   .pool,
   .grain,
   .stops,
+  .tour-start,
   .tip,
   .note {
     display: none;
@@ -380,6 +399,74 @@ const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join(';
     border-radius: var(--radius-control);
     background: none;
     pointer-events: auto;
+  }
+
+  /*
+   * "Take the tour": a secondary pill at the bottom centre of the live desk, clear of every
+   * object (tests/e2e/desk-tour.spec.ts). It shows once the scene is ready and no panel or tour
+   * is open, taking focus the moment it does, and fades in as the camera lands home. Not
+   * filled, so Résumé stays the one loud control.
+   */
+  :global(html[data-desk-mode='desk']) .tour-start {
+    display: inline-flex;
+    position: absolute;
+    left: 50%;
+    bottom: var(--tour-pill-bottom);
+    z-index: 3;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    width: var(--tour-pill-width);
+    height: var(--tour-pill-height);
+    padding: 0 var(--space-4);
+    translate: -50% 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--text);
+    background: oklch(from var(--surface) l c h / 0.82);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow:
+      0 1px 1px var(--shadow-tint),
+      0 10px 24px -14px var(--shadow-tint);
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--dur-exit) var(--ease-out),
+      visibility 0s linear var(--dur-exit),
+      scale var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out);
+  }
+
+  /* Left out on a stage too short for it, where an object stands in its place (pillClear in src/lib/tour.ts). */
+  :global(html[data-desk-mode='desk']) .tour-start[hidden] {
+    display: none;
+  }
+
+  :global(html[data-desk-mode='desk']) .desk[data-desk-state='ready']:not([data-desk-panel]) .tour-start {
+    visibility: visible;
+    opacity: 1;
+    transition:
+      opacity var(--dur-base) var(--ease-out) var(--flight-back, 0ms),
+      visibility 0s,
+      scale var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out);
+  }
+
+  .tour-start:hover {
+    background-color: var(--surface);
+  }
+
+  .tour-start:active {
+    scale: 0.97;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(html[data-desk-mode='desk']) .desk[data-desk-state='ready']:not([data-desk-panel]) .tour-start {
+      transition-delay: 0s, 0s, 0s, 0s;
+    }
   }
 
   /* An object's label: grows from the object, leaves a little faster than it came. */

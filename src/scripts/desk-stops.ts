@@ -18,6 +18,7 @@ import {
   type Stage,
 } from '../lib/desk/framing';
 import { DESK_STOPS, LAMP_LIGHT, type DeskStop } from '../lib/desk/layout';
+import { currentDeskMode, DESK_MODE_EVENT } from './desk-mode-watch';
 import { posterFit, posterKind } from '../lib/desk/poster';
 
 /** Dispatched on the stage, with its size, each time the links are placed. */
@@ -78,10 +79,19 @@ function place(stage: HTMLElement, nav: HTMLElement, links: readonly HTMLElement
   stage.dispatchEvent(new CustomEvent<Stage>(DESK_SIZE_EVENT, { detail: size }));
 }
 
+/**
+ * Places the links now and whenever the stage changes size, while the page is in desk mode:
+ * on the shelf the stage is only the hero, and the scene hidden under it must not be resized
+ * or drawn for it. Placed again as the page comes back to the desk (desk-mode-watch.ts).
+ */
 export function placeDeskStops(stage: HTMLElement): void {
   const nav = stage.querySelector<HTMLElement>('[data-desk-stops]');
   if (!nav) return;
   const links = [...nav.querySelectorAll<HTMLElement>('[data-stop]')];
   const glow = stage.querySelector<HTMLElement>('[data-desk-glow]');
-  new ResizeObserver(() => place(stage, nav, links, glow)).observe(stage);
+  const placeOnDesk = () => {
+    if (currentDeskMode() === 'desk') place(stage, nav, links, glow);
+  };
+  new ResizeObserver(placeOnDesk).observe(stage);
+  document.addEventListener(DESK_MODE_EVENT, placeOnDesk);
 }

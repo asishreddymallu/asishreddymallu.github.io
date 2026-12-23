@@ -60,10 +60,14 @@ function save(theme: Theme): void {
   }
 }
 
-/** Resolves once the desk scene has drawn the theme just applied, or at once where there is no live scene. */
+/**
+ * Resolves once the desk scene has drawn the theme just applied, or at once where there is no live
+ * scene: none was started, or the page is on the shelf, where the scene is hidden and draws nothing.
+ */
 function sceneDrawn(): Promise<void> {
   const stage = document.querySelector<HTMLElement>('[data-desk]');
-  if (stage?.dataset['deskState'] !== 'ready') return Promise.resolve();
+  const onDesk = document.documentElement.dataset['deskMode'] === 'desk';
+  if (!onDesk || stage?.dataset['deskState'] !== 'ready') return Promise.resolve();
   return new Promise((resolve) => {
     const done = () => {
       clearTimeout(timer);

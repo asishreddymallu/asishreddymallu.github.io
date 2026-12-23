@@ -14,8 +14,7 @@ import { growOrigin, PANEL_SECTIONS, panelLayout, panelOf } from '../../src/lib/
 import { THEMES } from '../../src/lib/theme';
 import { caseStudyPath, publishedProjects } from './projects';
 
-const ON_PHONES_THE_POSTER_STAYS = 'Phones get the poster until the mobile shelf (Phase 7)';
-const PHONES_ONLY = 'Tablets and desktops get the live desk';
+const ON_PHONES_A_SHEET = 'Phones open the panel as a sheet over the shelf (desk-sheet.spec.ts)';
 /** The two windows the panels were sketched for (plan, Phase 4a). */
 const SKETCHED = [
   { width: 1440, height: 900 },
@@ -147,7 +146,7 @@ async function axeViolations(page: Page): Promise<string[]> {
 }
 
 test.describe('on a desktop', () => {
-  test.skip(({ isMobile }) => isMobile, ON_PHONES_THE_POSTER_STAYS);
+  test.skip(({ isMobile }) => isMobile, ON_PHONES_A_SHEET);
 
   test('makes each object but the lamp a button that opens the panel', async ({ page }) => {
     await page.goto('/');
@@ -444,15 +443,4 @@ test.describe('on a desktop', () => {
       }
     });
   }
-});
-
-test.describe('on a phone', () => {
-  test.skip(({ isMobile }) => !isMobile, PHONES_ONLY);
-
-  test("scrolls a link to a panel's section to that section, as phones have no panels", async ({ page }) => {
-    await page.goto('/#projects');
-    await expect(page.getByRole('heading', { level: 2, name: 'Projects' })).toBeInViewport();
-    await expect(dialog(page)).toBeHidden();
-    await expect(page).toHaveURL(/\/#projects$/);
-  });
 });

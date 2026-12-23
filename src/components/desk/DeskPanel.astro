@@ -24,6 +24,7 @@ const pdf = withBase(profile.resume.href);
 
 <dialog id={id} class="panel" data-desk-dialog data-lenis-prevent>
   <div class="bar" data-desk-dialog-bar>
+    <span class="grab" data-desk-grab aria-hidden="true"></span>
     <button type="button" class="close" data-desk-close>
       <Icon name="close" size={18} />
       Close
@@ -109,6 +110,20 @@ const pdf = withBase(profile.resume.href);
     background: none;
   }
 
+  /*
+   * On the phone's shelf, a sheet over the whole screen (desk-sheet.ts), as tall as the screen
+   * is now, its toolbars in or out: square cornered, edge to edge, the page under it held still.
+   */
+  .panel[data-layout='sheet'] {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
   /* Pinned to the top, on the same paper, its grain lined up with the panel's. */
   .bar {
     position: sticky;
@@ -119,6 +134,33 @@ const pdf = withBase(profile.resume.href);
     height: var(--bar-height);
     padding: var(--space-3);
     background: inherit;
+  }
+
+  /* The sheet's grab bar: the whole bar drags it, which the browser leaves to the page's script. */
+  .grab {
+    display: none;
+  }
+
+  .panel[data-layout='sheet'] .bar {
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .panel[data-layout='sheet'][data-dragging] .bar {
+    cursor: grabbing;
+  }
+
+  .panel[data-layout='sheet'] .grab {
+    position: absolute;
+    top: var(--space-2);
+    left: 50%;
+    display: block;
+    width: 40px;
+    height: 5px;
+    translate: -50% 0;
+    border-radius: 3px;
+    background: oklch(from var(--text) l c h / 0.35);
   }
 
   .close {
@@ -138,6 +180,13 @@ const pdf = withBase(profile.resume.href);
     display: grid;
     gap: var(--space-7);
     padding: 0 var(--space-6) var(--space-7);
+  }
+
+  /* On a phone, the page's own gutter; turned on its side, a column no wider than the desk's panel. */
+  .panel[data-layout='sheet'] .body {
+    width: min(100%, 36rem);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
   }
 
   /* The Quick view sections, set for a column about 500 px wide. */

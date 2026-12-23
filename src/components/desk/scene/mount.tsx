@@ -7,7 +7,8 @@
  * reduced motion, which object is hovered or focused, where the pointer is
  * and which object's panel is open (src/scripts/desk-panel-event.ts), which
  * the camera flies to. The scene draws only when one of these changes (plan: frameloop
- * "demand"); the screen's idle glow plays in CSS over it (src/lib/desk/idle.ts).
+ * "demand"), and never while the page is on the shelf (src/scripts/desk-mode-watch.ts);
+ * the screen's idle glow plays in CSS over it (src/lib/desk/idle.ts).
  * It starts in short tasks and never waits for the GPU inside one
  * (drawFirstFrame), so the page stays free while it loads.
  */
@@ -38,9 +39,11 @@ import type { Stage } from '../../../lib/desk/framing';
 import { checkPrograms, gpuCaughtUp, nextTask } from '../../../lib/desk/gpu';
 import { DESK_OBJECTS, type DeskObjectId } from '../../../lib/desk/layout';
 import { FOV_DEGREES } from '../../../lib/desk/view';
+import { stillStop } from '../../../lib/desk/shelf';
 import { parseWindows, type ProjectWindow } from '../../../lib/desk/windows';
 import { parseTheme, type Theme } from '../../../lib/theme';
 import { DESK_HOVER_EVENT, readHover, type DeskHover } from '../../../scripts/desk-hover';
+import { currentDeskMode, DESK_MODE_EVENT } from '../../../scripts/desk-mode-watch';
 import { DESK_PANEL_EVENT, readPanel } from '../../../scripts/desk-panel-event';
 import { DESK_SIZE_EVENT, stageSize } from '../../../scripts/desk-stops';
 import { DESK_THEME_DRAWN_EVENT } from '../../../scripts/desk-theme-event';
@@ -87,6 +90,14 @@ interface View {
   readonly reducedMotion: boolean;
   /** The stop whose panel is open, by its index in DESK_STOPS, or null. */
   readonly panel: number | null;
+}
+
+/**
+ * The stop the stage is drawn alone for, as a shelf still: the posters'
+ * generator names it in data-desk-still (src/lib/desk/shelf.ts). Null on the site.
+ */
+function readStill(stage: HTMLElement): number | null {
+  return stillStop(stage.dataset['deskStill']);
 }
 
 function sameSize(a: Stage, b: Stage): boolean {
@@ -267,6 +278,7 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
   const input = createDeskInput(requestFrame, { hover: readHover(stage) });
   // A panel open as the scene mounts (a link opened it) starts the camera at its close-up.
   let view: View = { size, theme: pageTheme(), reducedMotion: motion.matches, panel: readPanel(stage) };
+  const still = readStill(stage);
   const render = () =>
     root.render(
       <Desk
@@ -274,6 +286,7 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
         theme={view.theme}
         reducedMotion={view.reducedMotion}
         panel={view.panel}
+        still={still}
         input={input}
         windows={windows}
         meshes={meshes}
@@ -304,4 +317,13 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
     // R3F draws a frame whenever its configuration changes, so this draws the first one.
     await root.configure(configuration(view.size, frameloop));
   });
+  // On the shelf the canvas is hidden and nothing is drawn; back on the desk, one frame shows every change made meanwhile.
+  const followMode = () => {
+    const next: Frameloop = currentDeskMode() === 'desk' ? 'demand' : 'never';
+    if (next === frameloop) return;
+    frameloop = next;
+    void root.configure(configuration(view.size, frameloop));
+  };
+  document.addEventListener(DESK_MODE_EVENT, followMode);
+  followMode();
 }

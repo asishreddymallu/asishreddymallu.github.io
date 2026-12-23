@@ -24,6 +24,7 @@ import { boxCentre, type Box } from '../../../lib/desk/geometry';
 import { DESK_OBJECTS, DESK_STOPS, LAPTOP_SCREEN, type DeskObjectId } from '../../../lib/desk/layout';
 import { deskLightColour, PALETTE } from '../../../lib/desk/palette';
 import { PANEL_IDS, panelCamera, stopOf } from '../../../lib/desk/panels';
+import { shelfCamera } from '../../../lib/desk/shelf';
 import type { ProjectWindow } from '../../../lib/desk/windows';
 import type { Theme } from '../../../lib/theme';
 import { CursorGlow } from './CursorGlow';
@@ -140,6 +141,12 @@ interface DeskProps {
   readonly reducedMotion: boolean;
   /** The stop whose panel is open, by its index in DESK_STOPS, or null. */
   readonly panel: number | null;
+  /**
+   * The stop drawn alone as a shelf still (src/lib/desk/shelf.ts), by its
+   * index in DESK_STOPS: the camera rests at its still's view, lit as an open
+   * panel's object is. Only the posters' generator asks for one; null on the site.
+   */
+  readonly still: number | null;
   readonly input: DeskInputStore;
   /** The published projects, a window each on the laptop screen. */
   readonly windows: readonly ProjectWindow[];
@@ -157,10 +164,14 @@ function piecesOf(meshes: DeskMeshes, id: DeskObjectId): readonly MaterialMesh[]
 /** The Projects panel's stop, by its index in DESK_STOPS: its close-up decides how much each window shows. */
 const PROJECTS_STOP = DESK_STOPS.indexOf(stopOf('projects'));
 
-export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshes }: DeskProps) {
+export function Desk({ stage, theme, reducedMotion, panel, still, input, windows, meshes }: DeskProps) {
   const { width, height } = stage;
   const size = useMemo(() => ({ width, height }), [width, height]);
   const camera = useMemo(() => deskCamera(size), [size]);
+  const stillCamera = useMemo(() => {
+    const stop = still === null ? undefined : DESK_STOPS[still];
+    return stop ? shelfCamera(stop) : null;
+  }, [still]);
   /** Each panel's close-up on this stage, by its stop's index in DESK_STOPS. */
   const closeUps = useMemo(
     () =>
@@ -173,7 +184,10 @@ export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshe
     [camera, size],
   );
   // The desk top runs out of every view the camera flies to; the shadows fall only on the desk the objects stand on.
-  const slab = useMemo(() => deskSlab(size, camera, [...closeUps.values()]), [size, camera, closeUps]);
+  const slab = useMemo(
+    () => deskSlab(size, camera, [...closeUps.values(), ...(stillCamera ? [stillCamera] : [])]),
+    [size, camera, closeUps, stillCamera],
+  );
   const shadowSlab = useMemo(() => deskSlab(size, camera), [size, camera]);
   /** How tall the laptop screen is drawn in the Projects close-up, in CSS pixels. */
   const screenPx = useMemo(() => {
@@ -195,13 +209,13 @@ export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshe
       <Wall colour={PALETTE[theme].bg} />
       <CameraRig
         home={camera}
-        closeUp={panel === null ? null : (closeUps.get(panel) ?? null)}
+        closeUp={stillCamera ?? (panel === null ? null : (closeUps.get(panel) ?? null))}
         reducedMotion={reducedMotion}
         flight={flight}
       />
       <FocusLight
         theme={theme}
-        panel={panel}
+        panel={still ?? panel}
         home={camera}
         reducedMotion={reducedMotion}
         flight={flight}

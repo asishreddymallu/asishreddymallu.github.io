@@ -1,12 +1,13 @@
 /**
  * The desk scene: the camera framed for the stage (src/lib/desk/framing.ts),
  * flown to an object's close-up while its panel is open (src/lib/desk/flight.ts),
- * the lights for the theme, the desk top, every object from
+ * the lights for the theme, at night a focus light on the object it visits
+ * (FocusLight.tsx), the desk top, every object from
  * src/lib/desk/layout.ts with a window per project on the laptop screen
  * (ScreenWindows.tsx), their contact shadows and the cursor's glow.
  */
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { BoxGeometry, Color, PerspectiveCamera, type Camera } from 'three';
 import {
   FLIGHT_BACK_MS,
@@ -28,6 +29,7 @@ import type { Theme } from '../../../lib/theme';
 import { CursorGlow } from './CursorGlow';
 import { DeskModel } from './DeskModel';
 import { DeskShadow } from './DeskShadow';
+import { FocusLight } from './FocusLight';
 import type { DeskInputStore } from './input';
 import { Lights } from './Lights';
 import { createMaterials, disposeMaterials, paintMaterials, type DeskMaterials } from './materials';
@@ -74,6 +76,8 @@ interface CameraRigProps {
   /** Where it looks while a panel is open: the object's close-up beside the panel. */
   readonly closeUp: CameraPose | null;
   readonly reducedMotion: boolean;
+  /** The flight, kept by the scene so the focus light can tell when it lands. */
+  readonly flight: RefObject<Flight | null>;
 }
 
 /**
@@ -83,10 +87,9 @@ interface CameraRigProps {
  * clock, not to frames, so slow frames never stretch it. Reduced motion and a
  * new stage size cut straight to the view instead.
  */
-function CameraRig({ home, closeUp, reducedMotion }: CameraRigProps) {
+function CameraRig({ home, closeUp, reducedMotion, flight }: CameraRigProps) {
   const camera = useThree((state) => state.camera);
   const invalidate = useThree((state) => state.invalidate);
-  const flight = useRef<Flight | null>(null);
   const framedFor = useRef(home);
   /**
    * When the flight last moved, on performance.now()'s clock: from when it was
@@ -103,7 +106,7 @@ function CameraRig({ home, closeUp, reducedMotion }: CameraRigProps) {
     movedAt.current = performance.now();
     aim(camera, flightPose(flight.current));
     invalidate();
-  }, [camera, home, closeUp, reducedMotion, invalidate]);
+  }, [camera, home, closeUp, reducedMotion, invalidate, flight]);
 
   useFrame(() => {
     const current = flight.current;
@@ -180,6 +183,7 @@ export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshe
   }, [closeUps, camera, size]);
   const materials = useMemo(createMaterials, []);
   const invalidate = useThree((state) => state.invalidate);
+  const flight = useRef<Flight | null>(null);
   useEffect(() => () => disposeMaterials(materials), [materials]);
   useLayoutEffect(() => {
     paintMaterials(materials, theme);
@@ -193,6 +197,14 @@ export function Desk({ stage, theme, reducedMotion, panel, input, windows, meshe
         home={camera}
         closeUp={panel === null ? null : (closeUps.get(panel) ?? null)}
         reducedMotion={reducedMotion}
+        flight={flight}
+      />
+      <FocusLight
+        theme={theme}
+        panel={panel}
+        home={camera}
+        reducedMotion={reducedMotion}
+        flight={flight}
       />
       <Lights theme={theme} materials={materials} />
       <ScreenWindows windows={windows} theme={theme} screenPx={screenPx} material={materials.laptopScreen} />

@@ -9,11 +9,9 @@
  * until the visitor makes a choice.
  */
 import { nextTheme, parseTheme, THEME_STORAGE_KEY, type Theme } from '../lib/theme';
-import { shouldWipe, wipeOrigin, wipeVars } from '../lib/theme-wipe';
+import { shouldWipe, WIPE_CLASS, wipeOrigin, wipeVars } from '../lib/theme-wipe';
 import { DESK_THEME_DRAWN_EVENT } from './desk-theme-event';
 
-/** On <html> while a wipe plays; base.css draws the wipe only then. */
-const WIPE_CLASS = 'theme-wipe';
 /** The longest the wipe waits for the scene: it draws in the task that changes the theme, so this only guards a scene that never answers. */
 const SCENE_WAIT_MS = 150;
 

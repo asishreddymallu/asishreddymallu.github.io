@@ -15,6 +15,8 @@ const POSITION_SLACK_PX = 1.5;
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 /** How long to watch for a second wipe or a stray frame once the first has finished. */
 const SETTLE_MS = 400;
+/** How long to watch for a hover played again once the wipe has finished: it came about 700 ms after the press. */
+const REPLAY_WATCH_MS = 1000;
 
 interface Wipe {
   /** How many scene frames had been drawn when the transition was asked for, when its update finished and when its wipe was ready. */
@@ -92,6 +94,35 @@ function spyOnWipes(): void {
     );
     return transition;
   }) as typeof document.startViewTransition;
+}
+
+type HoverWindow = Window & {
+  hoverLog?: { at: number; hover: string }[];
+  tipLog?: { at: number; open: boolean }[];
+};
+
+/** Logs each hover the desk tells the scene of, and each time its label opens or closes, as an init script. */
+function logHovers(): void {
+  const hovers: { at: number; hover: string }[] = [];
+  const tips: { at: number; open: boolean }[] = [];
+  (window as HoverWindow).hoverLog = hovers;
+  (window as HoverWindow).tipLog = tips;
+  addEventListener(
+    'desk:hover',
+    (event) => {
+      const detail = (event as CustomEvent<{ stop: number; by: string } | null>).detail;
+      hovers.push({ at: performance.now(), hover: detail ? `${detail.stop} ${detail.by}` : 'none' });
+    },
+    { capture: true },
+  );
+  addEventListener('DOMContentLoaded', () => {
+    const tip = document.querySelector('[data-desk-tip]');
+    if (!tip) return;
+    new MutationObserver(() => tips.push({ at: performance.now(), open: tip.hasAttribute('data-open') })).observe(tip, {
+      attributes: true,
+      attributeFilter: ['data-open'],
+    });
+  });
 }
 
 /** Hides view transitions from the page, as a browser without them does, as an init script. */
@@ -203,6 +234,43 @@ test.describe('on the desk', () => {
     await page.waitForTimeout(SETTLE_MS);
     expect((await logOf(page)).frames.length).toBe(frames);
     await expect(themeOf(page)).not.toHaveClass(/theme-wipe/);
+  });
+
+  test('keeps the lamp hovered and labelled through the wipe, and plays no hover again after it', async ({ page }) => {
+    await page.addInitScript(spyOnWipes);
+    await page.addInitScript(logHovers);
+    await openDesk(page);
+    await lamp(page).hover();
+    await expect(page.locator('[data-desk-tip]')).toHaveAttribute('data-open', '');
+    const pointedAtLamp = `${await lamp(page).getAttribute('data-stop')} pointer`;
+    await lamp(page).click();
+    await wipeFinished(page);
+    await page.waitForTimeout(REPLAY_WATCH_MS);
+    const clickedAt = (await logOf(page)).clicks.at(-1) ?? 0;
+    const { hovers, tips } = await page.evaluate(() => ({
+      hovers: (window as HoverWindow).hoverLog ?? [],
+      tips: (window as HoverWindow).tipLog ?? [],
+    }));
+    const hoversSince = hovers.filter(({ at }) => at >= clickedAt).map(({ hover }) => hover);
+    expect(new Set(hoversSince), 'what the desk said was hovered after the press').toEqual(
+      new Set(hoversSince.length > 0 ? [pointedAtLamp] : []),
+    );
+    expect(tips.filter(({ at, open }) => at >= clickedAt && !open), "the lamp's label closed").toEqual([]);
+  });
+
+  test('hovers what the pointer moved onto during the wipe, once it is over', async ({ page }) => {
+    await page.addInitScript(spyOnWipes);
+    await page.addInitScript(logHovers);
+    await openDesk(page);
+    await lamp(page).click();
+    const projects = page.getByRole('navigation', { name: 'Desk' }).getByRole('button', { name: 'Projects', exact: true });
+    await projects.hover();
+    await wipeFinished(page);
+    const pointedAtProjects = `${await projects.getAttribute('data-stop')} pointer`;
+    await expect
+      .poll(() => page.evaluate(() => (window as HoverWindow).hoverLog?.at(-1)?.hover))
+      .toBe(pointedAtProjects);
+    await expect(page.locator('[data-desk-tip]')).toHaveText('Projects');
   });
 
   test('keeps the choice for the next visit', async ({ page }) => {

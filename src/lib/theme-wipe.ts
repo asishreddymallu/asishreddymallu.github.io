@@ -8,6 +8,9 @@
 /** How long the wipe takes, in milliseconds. It happens once, on a deliberate press. */
 export const WIPE_MS = 500;
 
+/** On <html> while a wipe plays: base.css draws the wipe only then, and the desk holds its hover still (desk-hover.ts). */
+export const WIPE_CLASS = 'theme-wipe';
+
 export interface Point {
   readonly x: number;
   readonly y: number;

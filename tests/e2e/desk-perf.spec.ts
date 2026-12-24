@@ -4,7 +4,7 @@
  * is in desk-slow-cpu.spec.ts, which runs on its own.
  */
 import { gzipSync } from 'node:zlib';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { deskCamera, screenPolygon } from '../../src/lib/desk/framing';
 import { GLOW_WAVES } from '../../src/lib/desk/idle';
 import { networkIdle, scriptsOf, threeScripts } from './page-scripts';
@@ -12,6 +12,8 @@ import { networkIdle, scriptsOf, threeScripts } from './page-scripts';
 /** Gzipped JavaScript the desk may add on top of what the Quick view loads (plan, Phase 3). */
 const DESK_JS_BUDGET_BYTES = 250_000;
 const GZIP_LEVEL = 9;
+/** The paper ball's throw, loaded the first time the ball is pointed at (src/scripts/paper-ball-throw.ts). */
+const THROW_CODE = /\/paper-ball-throw\.[\w-]+\.js$/;
 const ON_PHONES_THE_POSTER_STAYS = 'Phones get the poster until the mobile shelf (Phase 7)';
 /** The highest pixel ratio the canvas renders at (plan: DPR cap). */
 const MAX_DPR = 1.5;
@@ -103,25 +105,49 @@ async function openDesk(page: Page): Promise<void> {
   await page.waitForTimeout(SETTLE_MS);
 }
 
+/**
+ * The gzipped JavaScript `/` runs, settled by `settled`, on top of what the
+ * Quick view runs, attached to the test's report as `name`.
+ */
+async function deskJavaScript(browser: Browser, settled: (page: Page) => Promise<void>, name: string) {
+  const quick = await scriptsOf(await browser.newPage(), '/quick/', networkIdle);
+  const desk = await scriptsOf(await browser.newPage(), '/', settled);
+  const added = [...desk].filter(([key]) => !quick.has(key));
+  const sizes = added.map(([key, body]) => ({
+    script: key.startsWith('inline:') ? `inline (${body.length} B)` : key,
+    gzipped: gzipSync(body, { level: GZIP_LEVEL }).length,
+  }));
+  const total = sizes.reduce((sum, { gzipped }) => sum + gzipped, 0);
+  await test.info().attach(name, { body: JSON.stringify({ total, sizes }, null, 2), contentType: 'application/json' });
+  return { total, sizes };
+}
+
 test.describe('on a desktop', () => {
   test.skip(({ isMobile }) => isMobile, ON_PHONES_THE_POSTER_STAYS);
 
   test(`the desk adds at most ${DESK_JS_BUDGET_BYTES / 1000} KB of gzipped JavaScript`, async ({
     browser,
   }) => {
-    const quick = await scriptsOf(await browser.newPage(), '/quick/', networkIdle);
-    const desk = await scriptsOf(await browser.newPage(), '/', deskReady);
-    const added = [...desk].filter(([key]) => !quick.has(key));
-    const sizes = added.map(([key, body]) => ({
-      script: key.startsWith('inline:') ? `inline (${body.length} B)` : key,
-      gzipped: gzipSync(body, { level: GZIP_LEVEL }).length,
-    }));
-    const total = sizes.reduce((sum, { gzipped }) => sum + gzipped, 0);
-    await test.info().attach('desk-javascript.json', {
-      body: JSON.stringify({ total, sizes }, null, 2),
-      contentType: 'application/json',
-    });
-    expect(added.length, 'the desk loads its own JavaScript').toBeGreaterThan(0);
+    const { total, sizes } = await deskJavaScript(browser, deskReady, 'desk-javascript.json');
+    expect(sizes.length, 'the desk loads its own JavaScript').toBeGreaterThan(0);
+    expect(total, JSON.stringify(sizes)).toBeLessThanOrEqual(DESK_JS_BUDGET_BYTES);
+  });
+
+  test(`and still at most ${DESK_JS_BUDGET_BYTES / 1000} KB once the paper ball's throw has loaded`, async ({
+    browser,
+  }) => {
+    const { total, sizes } = await deskJavaScript(
+      browser,
+      async (page) => {
+        await deskReady(page);
+        const loaded = page.waitForResponse((response) => THROW_CODE.test(new URL(response.url()).pathname));
+        // Pointing at the ball loads its throw (src/components/desk/scene/paper-ball-button.ts).
+        await page.locator('button[data-paper-ball]').hover();
+        await loaded;
+      },
+      'desk-javascript-with-throw.json',
+    );
+    expect(sizes.filter(({ script }) => THROW_CODE.test(script)), 'the throw loaded').toHaveLength(1);
     expect(total, JSON.stringify(sizes)).toBeLessThanOrEqual(DESK_JS_BUDGET_BYTES);
   });
 

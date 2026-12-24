@@ -53,6 +53,7 @@ import { DESK_SIZE_EVENT, stageSize } from '../../../scripts/desk-stops';
 import { DESK_THEME_DRAWN_EVENT } from '../../../scripts/desk-theme-event';
 import { Desk } from './Desk';
 import { createDeskInput, type DeskInputStore } from './input';
+import { createPaperBallStore } from './paper-ball-store';
 import { screenFontsReady } from './ScreenWindows';
 import { objectMeshes, type DeskMeshes, type MaterialMesh } from './shapes';
 import { notesFontsReady } from './StickyNotes';
@@ -341,6 +342,7 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
   await nextTask();
   const motion = matchMedia(REDUCED_MOTION);
   const input = createDeskInput(requestFrame, { hover: readHover(stage) });
+  const balls = createPaperBallStore(requestFrame);
   // A panel open as the scene mounts (a link opened it) starts the camera at its close-up.
   let view: View = { size, theme: pageTheme(), reducedMotion: motion.matches, panel: readPanel(stage), notesLive: false };
   // The sticky notes roll only if this build's numbers differ from the poster's, and not with reduced
@@ -358,6 +360,7 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
           panel={view.panel}
           still={still}
           input={input}
+          balls={balls}
           windows={windows}
           notes={notes}
           notesLive={view.notesLive}

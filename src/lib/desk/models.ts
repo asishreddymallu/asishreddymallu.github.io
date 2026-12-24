@@ -482,7 +482,7 @@ export function lampParts(): Part[] {
   ];
 }
 
-// ---- Bin and paper ball (easter egg, later) ----
+// ---- Bin and paper ball (the easter egg: src/lib/desk/paper-ball.ts; paper-ball-look.ts reads the bin's sizes from this wall) ----
 
 /** The bin's wall, out along the floor, up the outside to a rolled rim and back down inside. */
 const BIN: Vec2[] = [

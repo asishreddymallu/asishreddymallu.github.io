@@ -30,4 +30,18 @@ export default defineConfig({
     // Inline small stylesheets to save a request on the Quick view.
     inlineStylesheets: 'auto',
   },
+  vite: {
+    plugins: [
+      {
+        // The paper ball's throw is loaded by the desk's scene (paper-ball-button.ts), whose own
+        // imports are every chunk the throw imports: none is left to preload, so no list is sent.
+        // Set on the browser's build itself: Astro sets that build's modulePreload over vite.build's.
+        name: 'paper-ball-throw-preloads-nothing',
+        configEnvironment: (environment) =>
+          environment === 'client'
+            ? { build: { modulePreload: { resolveDependencies: (file, deps) => (file.includes('paper-ball-throw') ? [] : deps) } } }
+            : undefined,
+      },
+    ],
+  },
 });

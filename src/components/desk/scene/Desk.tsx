@@ -5,7 +5,8 @@
  * (FocusLight.tsx), the desk top, every object from
  * src/lib/desk/layout.ts with a window per project on the laptop screen
  * (ScreenWindows.tsx) and the live numbers on the sticky notes
- * (StickyNotes.tsx), their contact shadows and the cursor's glow.
+ * (StickyNotes.tsx), the paper ball that can be thrown into the bin
+ * (PaperBall.tsx), their contact shadows and the cursor's glow.
  */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
@@ -36,6 +37,8 @@ import { FocusLight } from './FocusLight';
 import type { DeskInputStore } from './input';
 import { Lights } from './Lights';
 import { createMaterials, disposeMaterials, paintMaterials, type DeskMaterials } from './materials';
+import { PaperBall, type BallShadow } from './PaperBall';
+import type { PaperBallStore } from './paper-ball-store';
 import { ScreenWindows } from './ScreenWindows';
 import type { DeskMeshes, MaterialMesh } from './shapes';
 import { StickyNotes } from './StickyNotes';
@@ -151,6 +154,8 @@ interface DeskProps {
    */
   readonly still: number | null;
   readonly input: DeskInputStore;
+  /** The paper ball's state: where its throw has it, and how many balls lie in the bin (PaperBall.tsx). */
+  readonly balls: PaperBallStore;
   /** The published projects, a window each on the laptop screen. */
   readonly windows: readonly ProjectWindow[];
   /** The live numbers on the sticky notes: the posters', and today's (StickyNotes.tsx). */
@@ -171,7 +176,7 @@ function piecesOf(meshes: DeskMeshes, id: DeskObjectId): readonly MaterialMesh[]
 /** The Projects panel's stop, by its index in DESK_STOPS: its close-up decides how much each window shows. */
 const PROJECTS_STOP = DESK_STOPS.indexOf(stopOf('projects'));
 
-export function Desk({ stage, theme, reducedMotion, panel, still, input, windows, notes, notesLive, meshes }: DeskProps) {
+export function Desk({ stage, theme, reducedMotion, panel, still, input, balls, windows, notes, notesLive, meshes }: DeskProps) {
   const { width, height } = stage;
   const size = useMemo(() => ({ width, height }), [width, height]);
   const camera = useMemo(() => deskCamera(size), [size]);
@@ -205,6 +210,8 @@ export function Desk({ stage, theme, reducedMotion, panel, still, input, windows
   const materials = useMemo(createMaterials, []);
   const invalidate = useThree((state) => state.invalidate);
   const flight = useRef<Flight | null>(null);
+  const ballShadow = useRef<BallShadow | null>(null);
+  const shadowColour = deskLightColour(theme, 'shadow');
   useEffect(() => () => disposeMaterials(materials), [materials]);
   useLayoutEffect(() => {
     paintMaterials(materials, theme);
@@ -238,19 +245,36 @@ export function Desk({ stage, theme, reducedMotion, panel, still, input, windows
         material={materials.stickyNote}
       />
       <DeskTop slab={slab} materials={materials} />
-      {DESK_OBJECTS.map((object) => (
-        <DeskModel
-          key={object.id}
-          object={object}
-          pieces={piecesOf(meshes, object.id)}
-          materials={materials}
-          lift={liftMetres(object.id, camera, size)}
-          stops={STOPS_OF.get(object.id) ?? NO_STOPS}
-          input={input}
-          reducedMotion={reducedMotion}
-        />
-      ))}
-      <DeskShadow slab={shadowSlab} colour={deskLightColour(theme, 'shadow')} opacity={SHADOW_OPACITY[theme]} />
+      {DESK_OBJECTS.map((object) =>
+        object.id === 'paper-ball' ? (
+          <PaperBall
+            key={object.id}
+            object={object}
+            pieces={piecesOf(meshes, object.id)}
+            materials={materials}
+            lift={liftMetres(object.id, camera, size)}
+            input={input}
+            reducedMotion={reducedMotion}
+            balls={balls}
+            desk={shadowSlab}
+            shadowColour={shadowColour}
+            shadowOpacity={SHADOW_OPACITY[theme]}
+            shadow={ballShadow}
+          />
+        ) : (
+          <DeskModel
+            key={object.id}
+            object={object}
+            pieces={piecesOf(meshes, object.id)}
+            materials={materials}
+            lift={liftMetres(object.id, camera, size)}
+            stops={STOPS_OF.get(object.id) ?? NO_STOPS}
+            input={input}
+            reducedMotion={reducedMotion}
+          />
+        ),
+      )}
+      <DeskShadow slab={shadowSlab} colour={shadowColour} opacity={SHADOW_OPACITY[theme]} ball={ballShadow} />
       <CursorGlow theme={theme} camera={camera} stage={size} input={input} reducedMotion={reducedMotion} />
     </>
   );

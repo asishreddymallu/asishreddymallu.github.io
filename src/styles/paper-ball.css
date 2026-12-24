@@ -1,0 +1,82 @@
+/*
+ * The paper ball's score (src/scripts/paper-ball-throw.ts): under the bin,
+ * dressed as the desk's labels are (DeskStage.astro .tip), saying how many
+ * throws in a row landed. It grows from the bin and leaves a little faster
+ * than it came. Loaded with the throw's own code, as a string it adds to the
+ * page, the first time the ball is pointed at or focused.
+ */
+.paper-ball-score {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-feature-settings: 'zero' 1;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-panel);
+  pointer-events: none;
+  /*
+   * Out of sight, but never hidden: a status that appeared together with its
+   * words might not be read out, so it stays in the accessibility tree.
+   */
+  opacity: 0;
+  scale: 0.95;
+  transform-origin: var(--origin-x, 50%) 0%;
+  transition:
+    opacity calc(var(--dur-fast) * 0.8) var(--ease-out),
+    scale calc(var(--dur-fast) * 0.8) var(--ease-out);
+}
+
+.paper-ball-score[data-side='above'] {
+  transform-origin: var(--origin-x, 50%) 100%;
+}
+
+.paper-ball-score[data-shown] {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
+}
+
+/* Under a panel or the tour, and off the desk, it is not there. */
+[data-desk-panel] .paper-ball-score {
+  visibility: hidden;
+  opacity: 0;
+}
+
+html:not([data-desk-mode='desk']) .paper-ball-score {
+  display: none;
+}
+
+.paper-ball-score b {
+  font-weight: 700;
+}
+
+/* The count's odometer: each digit a strip of digits that rolls up behind a one-line window. */
+.paper-ball-wheel {
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.paper-ball-strip {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-ball-score {
+    scale: 1;
+  }
+}

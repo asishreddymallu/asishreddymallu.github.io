@@ -24,18 +24,21 @@ interface DeskModelProps {
   readonly lift: number;
   /** Indexes of the tour stops this object belongs to. */
   readonly stops: readonly number[];
+  /** Whether it is hovered, for an object with a button of its own rather than a stop (PaperBall.tsx). */
+  readonly lifted?: () => boolean;
   readonly input: DeskInputStore;
   readonly reducedMotion: boolean;
 }
 
-export function DeskModel({ object, pieces, materials, lift, stops, input, reducedMotion }: DeskModelProps) {
+export function DeskModel({ object, pieces, materials, lift, stops, lifted, input, reducedMotion }: DeskModelProps) {
   const riser = useRef<Group>(null);
   const spring = useRef<Spring>(REST);
   const invalidate = useThree((state) => state.invalidate);
 
   useFrame((_, seconds) => {
     const { hover } = input.read();
-    const target = hover !== null && stops.includes(hover.stop) && !reducedMotion ? 1 : 0;
+    const hovered = lifted ? lifted() : hover !== null && stops.includes(hover.stop);
+    const target = hovered && !reducedMotion ? 1 : 0;
     if (!atRest(spring.current, target)) {
       // Reduced motion turned on mid-lift drops the object at once, with no spring.
       spring.current = reducedMotion ? { value: target, velocity: 0 } : springFrame(spring.current, target, seconds);

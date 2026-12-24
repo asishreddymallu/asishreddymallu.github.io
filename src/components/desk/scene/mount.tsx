@@ -12,7 +12,9 @@
  * It starts in short tasks and never waits for the GPU inside one
  * (drawFirstFrame), so the page stays free while it loads, and it never draws
  * more than FRAMES_IN_FLIGHT frames ahead of the GPU (PacedDraw), so the page
- * never waits long for one later either.
+ * never waits long for one later either. Once the scene is drawn, the paper
+ * ball gets its button (paper-ball-button.ts), whose throw draws frames only
+ * while the ball moves.
  */
 import {
   addAfterEffect,
@@ -53,6 +55,8 @@ import { DESK_SIZE_EVENT, stageSize } from '../../../scripts/desk-stops';
 import { DESK_THEME_DRAWN_EVENT } from '../../../scripts/desk-theme-event';
 import { Desk } from './Desk';
 import { createDeskInput, type DeskInputStore } from './input';
+import { addThrowButton } from './paper-ball-button';
+import { createPaperBallStore } from './paper-ball-store';
 import { screenFontsReady } from './ScreenWindows';
 import { objectMeshes, type DeskMeshes, type MaterialMesh } from './shapes';
 import { notesFontsReady } from './StickyNotes';
@@ -341,6 +345,7 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
   await nextTask();
   const motion = matchMedia(REDUCED_MOTION);
   const input = createDeskInput(requestFrame, { hover: readHover(stage) });
+  const balls = createPaperBallStore(requestFrame);
   // A panel open as the scene mounts (a link opened it) starts the camera at its close-up.
   let view: View = { size, theme: pageTheme(), reducedMotion: motion.matches, panel: readPanel(stage), notesLive: false };
   // The sticky notes roll only if this build's numbers differ from the poster's, and not with reduced
@@ -358,6 +363,7 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
           panel={view.panel}
           still={still}
           input={input}
+          balls={balls}
           windows={windows}
           notes={notes}
           notesLive={view.notesLive}
@@ -393,6 +399,8 @@ export async function mountDesk(stage: HTMLElement, canvas: HTMLCanvasElement): 
     // R3F draws a frame whenever its configuration changes, so this draws the first one.
     await root.configure(configuration(view.size, frameloop));
   });
+  // A shelf still is the posters' generator's: it has no ball to throw.
+  if (still === null) addThrowButton(stage, balls, () => motion.matches);
   // The first frame shows the poster's numbers on the sticky notes; once it has faded in over the poster, they roll to today's.
   if (notesRoll) void sceneShown(stage, canvas).then(() => show({ notesLive: true }));
   // On the shelf the canvas is hidden and nothing is drawn; back on the desk, one frame shows every change made meanwhile.

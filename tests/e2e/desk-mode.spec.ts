@@ -190,6 +190,23 @@ test.describe('on a desktop', () => {
     expect(placed).toEqual(await placeOf(page));
   });
 
+  test('narrowing the window shows the shelf as the breakpoint query says, even where the width reads rounded up', async ({
+    page,
+  }) => {
+    // A zoomed window can be 767.78 CSS pixels wide, which the query counts as a phone's and innerWidth reads as 768.
+    await page.addInitScript(() => {
+      const width = Object.getOwnPropertyDescriptor(window, 'innerWidth')?.get;
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        get: () => Math.max(768, Number(width?.call(window) ?? 768)),
+      });
+    });
+    await page.setViewportSize(LOADED_AT);
+    await openDesk(page);
+    await page.setViewportSize(NARROWED_TO);
+    await expect(mode(page)).toHaveAttribute('data-desk-mode', 'shelf');
+  });
+
   test('a page opened at phone width loads the desk only once it is widened into desk range', async ({ page }) => {
     const requested = deskCodeRequests(page);
     await page.setViewportSize(PHONE);

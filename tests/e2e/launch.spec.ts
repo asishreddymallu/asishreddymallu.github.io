@@ -4,6 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { GOATCOUNTER_CODE } from '../../src/data/analytics';
 import { caseStudyPath, ORIGIN, publishedProjects } from './projects';
 
 const OG_ALT = 'Asish Reddy Mallu, Computer Science, IIT Hyderabad';
@@ -139,6 +140,50 @@ test.describe('icon and image files', () => {
       expect((await response.body()).length).toBeGreaterThan(200);
     });
   }
+});
+
+test.describe('analytics', () => {
+  /** One page of each kind: the desk, the Quick view, a case study and the 404 page. */
+  const VISITED = ['/', '/quick/', ...publishedProjects.slice(0, 1).map(({ id }) => caseStudyPath(id)), '/404.html'];
+
+  /** Every address the page asks GoatCounter for, from here on. */
+  function goatCounterRequests(page: Page): string[] {
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).hostname.endsWith('goatcounter.com')) asked.push(request.url());
+    });
+    return asked;
+  }
+
+  test('while GoatCounter has no site code, no page carries a beacon or asks GoatCounter for anything', async ({
+    page,
+  }) => {
+    test.skip(GOATCOUNTER_CODE !== null, 'GoatCounter is on');
+    const asked = goatCounterRequests(page);
+    for (const path of VISITED) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      expect(await page.content(), path).not.toContain('goatcounter');
+    }
+    expect(asked).toEqual([]);
+  });
+
+  test('with a site code, every page carries one beacon, which counts nothing in a test browser', async ({ page }) => {
+    test.skip(GOATCOUNTER_CODE === null, 'GoatCounter is off until it has a site code');
+    const asked = goatCounterRequests(page);
+    for (const path of VISITED) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      const beacons = await page.evaluate(
+        (endpoint) => [...document.scripts].filter((script) => script.textContent.includes(endpoint)).length,
+        `${GOATCOUNTER_CODE}.goatcounter.com/count`,
+      );
+      expect(beacons, path).toBe(1);
+      // The beacon waits for the browser to be idle: wait for idle too before looking for its request.
+      await page.evaluate(() => new Promise((resolve) => requestIdleCallback(resolve, { timeout: 6000 })));
+    }
+    expect(asked).toEqual([]);
+  });
 });
 
 test.describe('404 page', () => {

@@ -4,6 +4,8 @@
  *   og/<id>.png            1200x630 preview per published project: title + summary
  *   favicon.png            192x192 fallback, rendered from favicon.svg
  *   apple-touch-icon.png   180x180, square and opaque (iOS rounds it itself)
+ *   favicon.ico            16, 32 and 48 px, for clients that ask for /favicon.ico
+ *                          without reading the page's links; no page links it
  * and scripts/og-manifest.json, the fingerprint of what each project image
  * shows, which tests/unit/content.test.ts uses to catch a stale image.
  *
@@ -222,11 +224,43 @@ async function renderOpenGraph() {
   }
 }
 
+/** The sizes in favicon.ico, the ones browsers and feed readers pick from. */
+const ICO_SIZES = [16, 32, 48];
+/** The ICO format's header, and each image's entry in its directory, in bytes. */
+const ICO_HEADER_BYTES = 6;
+const ICO_ENTRY_BYTES = 16;
+
+/** An ICO file holding PNG images (allowed since Windows Vista, read by every browser), smallest first. */
+function icoOf(images) {
+  const header = Buffer.alloc(ICO_HEADER_BYTES);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(images.length, 4);
+  let offset = ICO_HEADER_BYTES + ICO_ENTRY_BYTES * images.length;
+  const entries = images.map(({ size, png }) => {
+    const entry = Buffer.alloc(ICO_ENTRY_BYTES);
+    entry.writeUInt8(size, 0);
+    entry.writeUInt8(size, 1);
+    entry.writeUInt16LE(1, 4);
+    entry.writeUInt16LE(32, 6);
+    entry.writeUInt32LE(png.length, 8);
+    entry.writeUInt32LE(offset, 12);
+    offset += png.length;
+    return entry;
+  });
+  return Buffer.concat([header, ...entries, ...images.map(({ png }) => png)]);
+}
+
 async function renderIcons() {
   const svg = await readFile(join(publicDir, 'favicon.svg'), 'utf8');
   const render = (source, size) => sharp(Buffer.from(source), { density: 600 }).resize(size, size);
 
   await render(svg, 192).png({ compressionLevel: 9 }).toFile(join(publicDir, 'favicon.png'));
+
+  const small = await Promise.all(
+    ICO_SIZES.map(async (size) => ({ size, png: await render(svg, size).png({ compressionLevel: 9 }).toBuffer() })),
+  );
+  await writeFile(join(publicDir, 'favicon.ico'), icoOf(small));
 
   // iOS rounds the corners itself and fills transparency with black, so the
   // touch icon is a full-bleed opaque square.
@@ -241,5 +275,5 @@ const ids = await renderOpenGraph();
 await renderIcons();
 console.info(
   `Wrote public/og.png, ${ids.map((id) => `public/${ogImagePath(id)}`).join(', ')}, ` +
-    'public/favicon.png, public/apple-touch-icon.png and scripts/og-manifest.json',
+    'public/favicon.png, public/apple-touch-icon.png, public/favicon.ico and scripts/og-manifest.json',
 );

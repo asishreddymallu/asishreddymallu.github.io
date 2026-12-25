@@ -124,6 +124,13 @@ test.describe('icon and image files', () => {
     { path: '/apple-touch-icon.png', type: 'image/png' },
   ];
 
+  test('/favicon.ico, asked for by clients that never read the page, is served as an icon', async ({ request }) => {
+    const response = await request.get('/favicon.ico');
+    expect(response.status()).toBe(200);
+    // GitHub Pages names the type image/vnd.microsoft.icon; Vite's preview, image/x-icon.
+    expect(response.headers()['content-type']).toMatch(/^image\/(x-icon|vnd\.microsoft\.icon)/);
+  });
+
   for (const { path, type } of FILES) {
     test(`${path} is served as ${type}`, async ({ request }) => {
       const response = await request.get(path);

@@ -350,9 +350,11 @@ const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join(';
    * The screen's idle glow (src/lib/desk/idle.ts): over the screen the scene
    * draws (desk-stops.ts clips it there), one layer per slow wave dims it a
    * little and back. Opacity only, so it runs on the compositor and the scene
-   * draws nothing while idle. Reduced motion leaves the screen as drawn.
+   * draws nothing while idle. Reduced motion leaves the screen as drawn. Only
+   * on the live desk: on the shelf its clip would still be the desk's screen,
+   * laid over the hero; back on the desk, desk-stops.ts places it again.
    */
-  [data-desk-state='ready'] .glow[data-placed] {
+  :global(html[data-desk-mode='desk']) [data-desk-state='ready'] .glow[data-placed] {
     display: block;
     position: absolute;
     inset: 0;

@@ -29,7 +29,11 @@ export interface DeskLog {
   readonly clicks: number[];
 }
 
-type LoggedWindow = Window & { deskLog?: DeskLog };
+type LoggedWindow = Window & {
+  deskLog?: DeskLog;
+  /** The animation frames the page has asked for that have not run yet. */
+  deskFramesAsked?: ReadonlySet<number>;
+};
 
 /** Logs every frame the scene draws, every key press and click, as an init script. */
 export function logDesk(): void {
@@ -39,13 +43,25 @@ export function logDesk(): void {
   addEventListener('click', (event) => log.clicks.push(event.timeStamp), { capture: true });
   // When the animation-frame callback running now began: the scene draws inside one.
   let began = 0;
+  // A frame the scene asks for can come more than STILL_MS later on a busy runner: still() waits for it.
+  const asked = new Set<number>();
+  (window as LoggedWindow).deskFramesAsked = asked;
   const request = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = (callback) =>
-    request((time) => {
+  const cancel = window.cancelAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) => {
+    const id = request((time) => {
+      asked.delete(id);
       began = performance.now();
       callback(time);
       began = 0;
     });
+    asked.add(id);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    asked.delete(id);
+    cancel(id);
+  };
   const clear = WebGL2RenderingContext.prototype.clear;
   WebGL2RenderingContext.prototype.clear = function (this: WebGL2RenderingContext, mask: number) {
     // Each frame clears the screen's framebuffer once.
@@ -74,11 +90,25 @@ export async function openDesk(page: Page, path = '/'): Promise<void> {
   await expect(page.locator('[data-desk] canvas')).toHaveCSS('opacity', '1');
 }
 
-/** Waits until the scene has drawn nothing for STILL_MS. */
-export async function still(page: Page): Promise<void> {
+/**
+ * Waits until the scene has drawn nothing for STILL_MS and asks for no frame. A quiet spell alone
+ * is not enough: on a busy runner a frame the scene has asked for can come later than STILL_MS,
+ * and until it has run the scene is still moving. `timeout` defaults to expect's own.
+ */
+export async function still(page: Page, { timeout }: { readonly timeout?: number } = {}): Promise<void> {
   await expect
-    .poll(() => page.evaluate(() => performance.now() - ((window as LoggedWindow).deskLog?.frames.at(-1)?.drawn ?? 0)))
-    .toBeGreaterThan(STILL_MS);
+    .poll(
+      () =>
+        page.evaluate((stillMs) => {
+          const logged = window as LoggedWindow;
+          return {
+            framesAsked: logged.deskFramesAsked?.size ?? 0,
+            quietForStillMs: performance.now() - (logged.deskLog?.frames.at(-1)?.drawn ?? 0) > stillMs,
+          };
+        }, STILL_MS),
+      timeout === undefined ? {} : { timeout },
+    )
+    .toEqual({ framesAsked: 0, quietForStillMs: true });
 }
 
 export interface Flight {

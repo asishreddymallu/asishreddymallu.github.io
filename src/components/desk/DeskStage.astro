@@ -241,10 +241,15 @@ const stageStyle = stageVars.map(([name, value]) => `${name}: ${value}`).join(';
     }
   }
 
-  /* The live desk fills the screen below the top bar; the hero keeps the band at its top. */
+  /*
+   * The live desk fills the screen below the top bar; the hero keeps the band at its top. Nothing
+   * on it reaches past its sides into a page that scrolls sideways, such as the label of an object
+   * a wider window placed it beside: clip, not hidden, so the stage scrolls nothing itself.
+   */
   :global(html[data-desk-mode='desk']) .desk {
     position: relative;
     height: calc(100svh - var(--topbar-height));
+    overflow-x: clip;
   }
 
   /*

@@ -1,11 +1,11 @@
 /**
- * Keeps the page's desk mode (deskMode() in src/lib/desk/capabilities.ts) in
+ * Keeps the page's desk mode (DeskMode in src/lib/desk/capabilities.ts) in
  * step with the window: DeskMode.astro decides it before the first paint, and
  * this decides it again each time the window crosses the phone breakpoint or a
  * phone turns on its side, without a reload. The mode is on <html> as
  * `data-desk-mode`, and each change is told in DESK_MODE_EVENT on the document.
  */
-import { deskMode, SHELF_QUERY, type DeskMode } from '../lib/desk/capabilities';
+import { SHELF_QUERY, type DeskMode } from '../lib/desk/capabilities';
 
 /** Dispatched on the document, with the new mode, each time the mode changes. */
 export const DESK_MODE_EVENT = 'desk:mode';
@@ -18,17 +18,17 @@ export function currentDeskMode(): DeskMode | null {
   return mode === 'desk' || mode === 'shelf' || mode === 'off' ? mode : null;
 }
 
-/** The mode the window calls for now: the head script's signals, with the screen as it is. */
+/**
+ * The mode the window calls for now, decided as the head script decides it
+ * (DeskMode.astro): the shelf by SHELF_QUERY itself. innerWidth is a whole
+ * number, so a zoomed window 767.78 pixels wide reads as 768, a desk's width,
+ * while the query has just said it is a phone's, and would not say so again.
+ */
 function modeNow(): DeskMode {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  return deskMode({
-    saveData: connection?.saveData === true,
-    reducedData: matchMedia('(prefers-reduced-data: reduce)').matches,
-    webgl2: 'WebGL2RenderingContext' in window,
-    width: innerWidth,
-    height: innerHeight,
-    coarse: matchMedia('(pointer: coarse)').matches,
-  });
+  if (connection?.saveData === true || matchMedia('(prefers-reduced-data: reduce)').matches) return 'off';
+  if (matchMedia(SHELF_QUERY).matches) return 'shelf';
+  return 'WebGL2RenderingContext' in window ? 'desk' : 'off';
 }
 
 /**

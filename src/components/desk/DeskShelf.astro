@@ -15,9 +15,10 @@
  */
 import { shelfCopy } from '../../data/shelf';
 import { liveNumbers } from '../../lib/astro/live-numbers';
+import { shelfFigureDrawings } from '../../lib/astro/shelf-figures';
 import { fillCaption } from '../../lib/tour';
 import { stopOf, type PanelId } from '../../lib/desk/panels';
-import { SHELF_STILL_SIZES, shelfStillPath, shelfStillSrcset } from '../../lib/desk/shelf';
+import { SHELF_STILL_SIZES, SHELF_STILL_STAGE, shelfStillPath, shelfStillSrcset } from '../../lib/desk/shelf';
 import { TILT_MAX_PX } from '../../lib/desk/tilt';
 import { THEMES, type Theme } from '../../lib/theme';
 import { withBase } from '../../lib/url';
@@ -38,6 +39,8 @@ const frames = shelfCopy.map((copy) => ({
   caption: fillCaption(copy.caption, maxRank),
   label: stopOf(copy.panel).label,
 }));
+/** The sticky notes' numbers, which the laptop's still leaves off its notes: this build's, drawn over it. */
+const notes = await shelfFigureDrawings();
 ---
 
 <section class="shelf" aria-label="On the desk" data-shelf style={`--tilt-room: ${TILT_MAX_PX}px`}>
@@ -73,6 +76,20 @@ const frames = shelfCopy.map((copy) => ({
                 />
               </picture>
             ))}
+            {panel === 'projects' && (
+              <svg
+                class="figures"
+                data-shelf-figures
+                viewBox={`0 0 ${SHELF_STILL_STAGE.width} ${SHELF_STILL_STAGE.height}`}
+                aria-hidden="true"
+                focusable="false"
+                style={`--ink-light: ${notes.inks.light}; --ink-dark: ${notes.inks.dark}`}
+              >
+                {notes.figures.map(({ text, path, transform }) => (
+                  <path data-figure={text} transform={transform} d={path} />
+                ))}
+              </svg>
+            )}
             {index === 0 && (
               <button type="button" class="tilt" data-shelf-tilt aria-pressed="false" hidden>
                 Tilt to look around
@@ -231,10 +248,15 @@ const frames = shelfCopy.map((copy) => ({
     display: none;
   }
 
+  /*
+   * The frame's own box, set by its edges: a 100% height there is the frame's border box in
+   * WebKit, which takes a height that comes from aspect-ratio that way, so the still was drawn
+   * two pixels taller than wide, and the numbers over it would sit off their notes.
+   */
   .art {
+    position: absolute;
+    inset: 0;
     display: block;
-    width: 100%;
-    height: 100%;
   }
 
   /*
@@ -248,6 +270,34 @@ const frames = shelfCopy.map((copy) => ({
     height: calc(100% + 2 * var(--tilt-room));
     margin: calc(-1 * var(--tilt-room));
     translate: calc((var(--tilt-x, 0) + var(--nudge-x, 0)) * 1px) calc(var(--tilt-y, 0) * 1px);
+  }
+
+  /*
+   * The sticky notes' numbers on the laptop's still: this build's, in the notes' bold, over the
+   * still exactly, the room it has for tilting too, and multiplied into the paper, so its light
+   * and shade show through the ink as they do on the labels the still has. Only once the still
+   * in the page's theme is there, so they never float over an empty frame.
+   */
+  .figures {
+    position: absolute;
+    top: calc(-1 * var(--tilt-room));
+    left: calc(-1 * var(--tilt-room));
+    width: calc(100% + 2 * var(--tilt-room));
+    height: calc(100% + 2 * var(--tilt-room));
+    translate: calc((var(--tilt-x, 0) + var(--nudge-x, 0)) * 1px) calc(var(--tilt-y, 0) * 1px);
+    visibility: hidden;
+    fill: var(--ink-light);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+
+  :global(html[data-theme='dark']) .figures {
+    fill: var(--ink-dark);
+  }
+
+  :global(html:not([data-theme='dark'])) .still:has(.light img[data-shown]) .figures,
+  :global(html[data-theme='dark']) .still:has(.dark img[data-shown]) .figures {
+    visibility: visible;
   }
 
   /* "Tilt to look around": a quiet pill on the first still, as the desk's tour pill is. */

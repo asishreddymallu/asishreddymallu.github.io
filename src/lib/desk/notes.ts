@@ -42,10 +42,13 @@ export type NoteTone = 'ink' | 'muted';
 /** How wide `text` is set in `font` at `size`, both as shares of a note's side. */
 export type NoteMeasure = (font: NoteFont, size: number, text: string) => number;
 
+/** How heavy a note's number is set: the shelf's still has its numbers drawn in this weight too (src/lib/astro/shelf-figures.ts). */
+export const NOTE_FIGURE_WEIGHT = 700;
+
 /** The site's fonts (tokens.css) as the notes set them, with the fallbacks they have there. */
 const FACES: Readonly<Record<NoteFont, string>> = {
   label: '500 SIZE "JetBrains Mono Variable", ui-monospace, monospace',
-  figure: '700 SIZE "JetBrains Mono Variable", ui-monospace, monospace',
+  figure: `${NOTE_FIGURE_WEIGHT} SIZE "JetBrains Mono Variable", ui-monospace, monospace`,
   line: '600 SIZE "Manrope Variable", system-ui, sans-serif',
 };
 

@@ -18,6 +18,10 @@ const PHONE = { width: 390, height: 844 } as const;
 const DESKTOP = { width: 1440, height: 900 } as const;
 /** How long the scene is watched for frames once a throw is over. */
 const COUNT_MS = 2000;
+/** How long a held frame is kept back: longer than still()'s quiet spell, as a busy runner can. */
+const HELD_MS = 1500;
+/** still()'s usual wait (expect's 5 s), with the held frame's time on top. */
+const STILL_AFTER_HELD_MS = 5000 + HELD_MS;
 /** Hides everything over the canvas in screenshots, so only the scene shows. */
 const SCENE_ONLY = '[data-desk-stops], [data-desk-tip], .paper-ball-score { opacity: 0 !important; }';
 /** Mean change per colour channel (0 to 255) that counts as the ball having moved; below SETTLED it is back. */
@@ -68,6 +72,27 @@ function countPrograms(): void {
   WebGL2RenderingContext.prototype.createProgram = function (this: WebGL2RenderingContext) {
     counted.programs = (counted.programs ?? 0) + 1;
     return create.call(this);
+  };
+}
+
+/**
+ * As an init script added before logDesk: once the score first says "In the bin", while the ball
+ * is still settling, keeps the next frame the page asks for back by `heldMs`, as a busy runner's
+ * browser can. logDesk sees the frame as asked for while it is held.
+ */
+function holdAFrameOnceIn(heldMs: number): void {
+  const request = window.requestAnimationFrame.bind(window);
+  let hold = false;
+  new MutationObserver((_, observer) => {
+    if (document.querySelector('[data-desk] [role="status"] .visually-hidden')?.textContent !== 'In the bin') return;
+    observer.disconnect();
+    hold = true;
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+  window.requestAnimationFrame = (callback) => {
+    if (!hold) return request(callback);
+    hold = false;
+    setTimeout(() => request(callback), heldMs);
+    return 0;
   };
 }
 
@@ -226,6 +251,22 @@ test.describe('on the live desk', () => {
     const drawn = (await logOf(page)).frames.length;
     await page.waitForTimeout(COUNT_MS);
     expect((await logOf(page)).frames.length).toBe(drawn);
+  });
+
+  test('a second Enter throws once the scene is still, even after a frame was held back while the ball settled', async ({
+    page,
+  }) => {
+    const loaded = throwRequests(page);
+    await page.addInitScript(holdAFrameOnceIn, HELD_MS);
+    await page.addInitScript(logDesk);
+    await openDesk(page);
+    await focusBall(page, loaded);
+    await page.keyboard.press('Enter');
+    await expect(scoreSaid(page)).toHaveText('In the bin');
+    // The held frame keeps the scene from drawing for longer than still()'s quiet spell: still() waits for it all the same.
+    await still(page, { timeout: STILL_AFTER_HELD_MS });
+    await page.keyboard.press('Enter');
+    await expect(scoreSaid(page)).toHaveText('2 in a row');
   });
 
   test('a dragged ball leaves home, flies, and a new ball is back home once it is over', async ({ page }) => {

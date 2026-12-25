@@ -5,7 +5,7 @@
  * inside the transition, so the wipe never shows new colours over old lighting.
  * Without view transitions, or with reduced motion, the theme swaps at once.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { WIPE_MS, wipeRadius } from '../../src/lib/theme-wipe';
 import { boxOf, logDesk, logOf, openDesk, still } from './desk-log';
 
@@ -132,6 +132,22 @@ function withoutViewTransitions(): void {
 
 const wipesOf = (page: Page): Promise<Wipe[]> => page.evaluate(() => (window as WipeWindow).wipes ?? []);
 const lamp = (page: Page) => page.getByRole('navigation', { name: 'Desk' }).getByRole('button', { name: 'Lamp', exact: true });
+
+/**
+ * Rests the pointer on a control and waits for the scene to settle: pointing at an object lifts it, a frame
+ * of its own, which a click that moves the pointer onto the lamp and presses it in one go may or may not
+ * share with the swap, as frames happen to fall.
+ */
+async function pointAt(control: Locator): Promise<void> {
+  await control.hover();
+  await still(control.page());
+}
+
+/** Presses and lets go where the pointer already is, so only the press reaches the page. */
+async function pressInPlace(page: Page): Promise<void> {
+  await page.mouse.down();
+  await page.mouse.up();
+}
 const topBarSwitch = (page: Page) => page.getByRole('banner').locator('[data-theme-toggle]');
 const themeOf = (page: Page) => page.locator('html');
 
@@ -302,9 +318,9 @@ test.describe('on the desk', () => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await openDesk(page);
-    await still(page);
+    await pointAt(lamp(page));
     const before = (await logOf(page)).frames.length;
-    await lamp(page).click();
+    await pressInPlace(page);
     await expect(themeOf(page)).toHaveAttribute('data-theme', 'dark');
     await expect(lamp(page)).toHaveAttribute('aria-pressed', 'true');
     await still(page);
@@ -319,9 +335,9 @@ test.describe('on the desk', () => {
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await page.addInitScript(spyOnWipes);
     await openDesk(page);
-    await still(page);
+    await pointAt(lamp(page));
     const before = (await logOf(page)).frames.length;
-    await lamp(page).click();
+    await pressInPlace(page);
     await expect(themeOf(page)).toHaveAttribute('data-theme', 'dark');
     await still(page);
     expect(await wipesOf(page)).toEqual([]);

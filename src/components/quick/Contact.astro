@@ -21,7 +21,10 @@ if (!email) throw new Error('profile.contact needs an email entry.');
       <span class="copy-icon"><Icon name="tick" size={18} /></span>
       Copy email
     </button>
-    <p class="status" role="status" data-copy-status></p>
+    <p class="status" role="status" data-copy-status>
+      <span class="status-icon"><Icon name="alert" size={18} /></span>
+      <span data-copy-message></span>
+    </p>
   </div>
 
   <ul class="links">
@@ -51,15 +54,16 @@ if (!email) throw new Error('profile.contact needs an email entry.');
 
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
     const status = button.parentElement?.querySelector<HTMLElement>('[data-copy-status]');
+    const message = status?.querySelector<HTMLElement>('[data-copy-message]');
     button.addEventListener('click', async () => {
-      if (!status) return;
+      if (!status || !message) return;
       try {
         await navigator.clipboard.writeText(button.dataset['copy'] ?? '');
-        status.textContent = SUCCESS;
+        message.textContent = SUCCESS;
         status.dataset['state'] = 'ok';
         button.dataset['done'] = '';
       } catch (error: unknown) {
-        status.textContent = FAILURE;
+        message.textContent = FAILURE;
         status.dataset['state'] = 'error';
         console.error('Copy email failed', error);
       }
@@ -119,13 +123,25 @@ if (!email) throw new Error('profile.contact needs an email entry.');
   }
 
   .status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     flex-basis: 100%;
     min-height: 1.6em;
     font-weight: 600;
   }
 
+  /* An error is never told by colour alone: the alert icon stands beside its words (DESIGN.md section 2). */
+  .status-icon {
+    display: none;
+  }
+
   .status[data-state='error'] {
     color: var(--ball);
+  }
+
+  .status[data-state='error'] .status-icon {
+    display: inline-flex;
   }
 
   .links {

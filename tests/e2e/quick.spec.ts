@@ -130,6 +130,20 @@ test.describe('/quick', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(EMAIL);
   });
 
+  test('says in words, beside the alert icon, when the email cannot be copied', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new Error('Copying was refused')) },
+      });
+    });
+    await page.goto('/quick/');
+    await page.getByRole('button', { name: 'Copy email' }).click();
+    const status = page.getByRole('status');
+    await expect(status).toHaveText('Could not copy. Select the address above instead.');
+    await expect(status.locator('svg')).toBeVisible();
+    await expect(status.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   test('has no axe violations in the light theme', async ({ page }) => {
     await page.evaluate(() => (document.documentElement.dataset['theme'] = 'light'));
     expect(await axeViolations(page)).toEqual([]);

@@ -11,6 +11,7 @@ import { placeTooltip } from '../lib/desk/tooltip-place';
 import { closeTooltip, COLD, openTooltip, tooltipDelay, type TooltipState } from '../lib/desk/tooltip-timing';
 import { WIPE_CLASS } from '../lib/theme-wipe';
 import { DESK_PANEL_EVENT } from './desk-panel-event';
+import { DESK_SIZE_EVENT } from './desk-stops';
 
 export const DESK_HOVER_EVENT = 'desk:hover';
 
@@ -85,8 +86,10 @@ export function watchDeskHover(stage: HTMLElement): void {
     stage.dispatchEvent(new CustomEvent<DeskHover | null>(DESK_HOVER_EVENT, { detail: hover }));
   };
 
-  const show = (link: HTMLElement) => {
-    tip.textContent = (link.textContent ?? '').trim();
+  const textOf = (link: HTMLElement) => (link.textContent ?? '').trim();
+
+  /** Puts the label beside `link`'s object, on the side with room for it. */
+  const placeBeside = (link: HTMLElement) => {
     const box = stage.getBoundingClientRect();
     const target = link.getBoundingClientRect();
     const place = placeTooltip(
@@ -103,6 +106,11 @@ export function watchDeskHover(stage: HTMLElement): void {
     tip.style.top = `${place.top}px`;
     tip.style.setProperty('--origin-x', `${place.originX}px`);
     tip.dataset['side'] = place.side;
+  };
+
+  const show = (link: HTMLElement) => {
+    tip.textContent = textOf(link);
+    placeBeside(link);
     tip.dataset['open'] = '';
     timing = openTooltip();
   };
@@ -172,5 +180,15 @@ export function watchDeskHover(stage: HTMLElement): void {
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') hide();
+  });
+  // The stage changed size and its objects moved: an open label goes with its object, and a closed
+  // one lets go of the place a wider stage had for it. The paper ball's label (paper-ball-throw.ts)
+  // shares the element and follows its own button.
+  stage.addEventListener(DESK_SIZE_EVENT, () => {
+    const link = pointed ?? focused;
+    if (!('open' in tip.dataset)) {
+      tip.style.removeProperty('left');
+      tip.style.removeProperty('top');
+    } else if (link && tip.textContent === textOf(link)) placeBeside(link);
   });
 }

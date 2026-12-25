@@ -13,6 +13,8 @@ const PHONE = { width: 390, height: 844 } as const;
 /** A desktop window that loads the desk, then is narrowed to a phone's width. */
 const LOADED_AT = { width: 1280, height: 800 } as const;
 const NARROWED_TO = { width: 580, height: 800 } as const;
+/** Narrower than LOADED_AT, but still in desk range. */
+const STILL_DESK = { width: 800, height: 800 } as const;
 /** Every layer of the stage that only the live desk shows, by what it is. */
 const DESK_ONLY = {
   poster: '[data-desk-poster]',
@@ -32,6 +34,13 @@ const ON_DESKTOPS = 'A desktop window is resized; a phone turns instead';
 const ON_PHONES = 'Only a phone has a coarse pointer to turn on its side';
 
 const mode = (page: Page) => page.locator('html');
+const deskObject = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Desk' }).getByRole('button', { name, exact: true });
+/** The objects' hover label, which tells pointer users what each object opens. */
+const label = (page: Page) => page.locator('[data-desk-tip]');
+/** Where the label is placed on the stage: its inline left and top, which its opening scale leaves alone. */
+const placeOf = (page: Page) =>
+  label(page).evaluate((tip: HTMLElement) => ({ left: tip.style.left, top: tip.style.top }));
 /** The desk's panel: docked beside its object on the desk, a sheet over the whole screen on the shelf. */
 const panel = (page: Page) => page.locator('dialog[data-desk-dialog]');
 /** The desk's 3D code: the scene's own chunk, which nothing else loads. */
@@ -137,6 +146,48 @@ test.describe('on a desktop', () => {
     await expect(mode(page)).toHaveAttribute('data-desk-mode', 'desk');
     await expect(glow).toBeVisible();
     await expect.poll(() => glow.evaluate((element: HTMLElement) => element.style.clipPath)).toBe(placed);
+  });
+
+  test('narrowing the window after a hover never scrolls the page sideways, in desk mode or on the shelf', async ({
+    page,
+  }) => {
+    await page.setViewportSize(LOADED_AT);
+    await openDesk(page);
+    // The object furthest right, so its label is placed far right of where a narrower stage ends.
+    await deskObject(page, 'About').hover();
+    await expect(label(page)).toHaveAttribute('data-open', '');
+    await page.mouse.move(1, 1);
+    await expect(label(page)).not.toHaveAttribute('data-open', '');
+
+    for (const [size, expected] of [
+      [STILL_DESK, 'desk'],
+      [NARROWED_TO, 'shelf'],
+    ] as const) {
+      await page.setViewportSize(size);
+      await expect(mode(page)).toHaveAttribute('data-desk-mode', expected);
+      await expect
+        .poll(() => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]))
+        .toEqual([size.width, size.width]);
+    }
+  });
+
+  test('an open label moves with its object when the window is resized', async ({ page }) => {
+    await page.setViewportSize(LOADED_AT);
+    await openDesk(page);
+    const about = deskObject(page, 'About');
+    await about.focus();
+    await expect(label(page)).toHaveAttribute('data-open', '');
+    const wide = await placeOf(page);
+
+    await page.setViewportSize(STILL_DESK);
+    await expect(mode(page)).toHaveAttribute('data-desk-mode', 'desk');
+    await expect.poll(() => placeOf(page)).not.toEqual(wide);
+    const placed = await placeOf(page);
+    // Where the label goes when its object is focused afresh at this size.
+    await about.blur();
+    await about.focus();
+    await expect(label(page)).toHaveAttribute('data-open', '');
+    expect(placed).toEqual(await placeOf(page));
   });
 
   test('a page opened at phone width loads the desk only once it is widened into desk range', async ({ page }) => {

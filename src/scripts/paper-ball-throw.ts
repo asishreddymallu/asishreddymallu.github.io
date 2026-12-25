@@ -291,17 +291,24 @@ function followLabel({ stage, button, tipState, first }: ThrowSetup, busy: () =>
   if (!tip) return;
   const text = (button.textContent ?? '').trim();
   let wait = 0;
-  const show = () => {
-    if (busy()) return;
-    tip.textContent = text;
+  const placeBeside = () => {
     const stageBox = stage.getBoundingClientRect();
     const place = placeLabel(rectOn(stage, button), { width: tip.offsetWidth, height: tip.offsetHeight }, stageBox);
     tip.style.left = `${place.left}px`;
     tip.style.top = `${place.top}px`;
     tip.style.setProperty('--origin-x', `${place.originX}px`);
     tip.dataset['side'] = place.side;
+  };
+  const show = () => {
+    if (busy()) return;
+    tip.textContent = text;
+    placeBeside();
     tip.dataset['open'] = '';
   };
+  // The stage changed size and the ball's button moved: its open label goes with it.
+  stage.addEventListener(DESK_SIZE_EVENT, () => {
+    if ('open' in tip.dataset && tip.textContent === text) placeBeside();
+  });
   const hide = () => {
     window.clearTimeout(wait);
     // Only the ball's own label: a stop's may be open by now.

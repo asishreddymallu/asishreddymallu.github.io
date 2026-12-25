@@ -5,8 +5,8 @@
  * the scene flies its camera to the free area beside the panel, and the tests
  * check both.
  */
-import { closeUpCamera, stopRect, type CameraPose, type Rect, type Stage } from './framing.ts';
-import { DESK_STOPS, type DeskStop } from './layout.ts';
+import { closeUpCamera, deskCamera, pointsRect, stopRect, type CameraPose, type Rect, type Stage } from './framing.ts';
+import { DESK_STOPS, LAPTOP_SCREEN, type DeskStop } from './layout.ts';
 
 /** One panel per object, in tour order; each is also the hash that opens it. */
 export const PANEL_IDS = ['projects', 'skills', 'achievements', 'experience', 'about', 'resume', 'contact'] as const;
@@ -127,4 +127,14 @@ export function growOrigin(object: Rect, panel: Rect): { readonly x: number; rea
 export function panelCamera(stop: DeskStop, desk: CameraPose, stage: Stage): CameraPose {
   const { free } = panelLayout(stopRect(stop, desk, stage), stage);
   return closeUpCamera(stop, desk, stage, free);
+}
+
+/**
+ * How tall the laptop's screen is drawn in the Projects close-up on `stage`,
+ * in CSS pixels, which decides how much its windows and the sticky notes say
+ * (Desk.tsx); the shelf's still is drawn on a stage of its own (shelf-notes.ts).
+ */
+export function projectsScreenPx(stage: Stage): number {
+  const { top, bottom } = pointsRect(LAPTOP_SCREEN.corners, panelCamera(stopOf('projects'), deskCamera(stage), stage), stage);
+  return bottom - top;
 }

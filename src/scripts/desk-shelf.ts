@@ -22,6 +22,10 @@ function load(frame: Element, theme: Theme): void {
   for (const element of frame.querySelectorAll<HTMLImageElement | HTMLSourceElement>(
     `.art.${theme} [data-srcset]`,
   )) {
+    // Marked once it is there, for what is drawn over it (the laptop's notes' numbers, DeskShelf.astro).
+    if (element instanceof HTMLImageElement) {
+      element.addEventListener('load', () => (element.dataset['shown'] = ''), { once: true });
+    }
     element.srcset = element.dataset['srcset'] ?? '';
     delete element.dataset['srcset'];
     if (element instanceof HTMLImageElement && element.dataset['src']) {

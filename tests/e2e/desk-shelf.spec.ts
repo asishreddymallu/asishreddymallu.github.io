@@ -8,6 +8,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shelfCopy } from '../../src/data/shelf';
+import { noteInks } from '../../src/lib/desk/notes';
 import { stopOf } from '../../src/lib/desk/panels';
 import { fillCaption } from '../../src/lib/tour';
 import { CODEFORCES } from './live-numbers';
@@ -124,6 +125,12 @@ async function swipeOnce(page: Page, browserName: string): Promise<void> {
   await settled(page);
 }
 
+/** A #rrggbb colour as the browser reports a computed one. */
+function rgbOf(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 /** Whether all of `locator` is on the screen. */
 async function onScreen(locator: Locator): Promise<boolean> {
   const box = await locator.boundingBox();
@@ -187,6 +194,42 @@ test.describe('on a phone', () => {
     const dark = frames(page).first().getByRole('img');
     await expect.poll(() => dark.evaluate((image: HTMLImageElement) => image.currentSrc)).toMatch(/\/projects-dark-/);
     await expect(frames(page).first().getByRole('img')).toHaveCount(1);
+  });
+
+  test("writes the sticky notes' numbers over the laptop's still, from this build's numbers, once the still is there", async ({
+    page,
+  }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/desk\/shelf\/projects-light-\d+\.(avif|webp)$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/');
+    const frame = frames(page).first();
+    const figures = frame.locator('[data-shelf-figures]');
+    await expect(figures).toHaveAttribute('aria-hidden', 'true');
+    expect(await figures.locator('[data-figure]').evaluateAll((paths) => paths.map((path) => path.getAttribute('data-figure')))).toEqual([
+      String(CODEFORCES.maxRating),
+      String(CODEFORCES.contests),
+    ]);
+    // Never over an empty frame while the still is on its way.
+    await expect(figures).toBeHidden();
+    release();
+    await expect(figures).toBeVisible();
+
+    // Over the still exactly, the room it has for tilting too, so each number sits on its note, and
+    // multiplied into the paper beneath, so the paper's light and shade show through the ink.
+    expect(await figures.boundingBox()).toEqual(await frame.getByRole('img').boundingBox());
+    await expect(figures).toHaveCSS('mix-blend-mode', 'multiply');
+    await expect(figures.locator('[data-figure]').first()).toHaveCSS('fill', rgbOf(noteInks('light').ink.printed));
+
+    await page.getByRole('button', { name: 'Lights off' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(figures).toBeVisible();
+    await expect(figures.locator('[data-figure]').first()).toHaveCSS('fill', rgbOf(noteInks('dark').ink.printed));
   });
 
   test('loads the first still up front, the rest only as they come near, each once, and no poster', async ({ page }) => {

@@ -125,10 +125,12 @@ interface NotesDrawing {
   readonly elapsedMs: number;
   readonly detail: NoteDetail;
   readonly inks: NoteInks;
+  /** Whether the numbers are drawn, or only the words round them. */
+  readonly figures: boolean;
 }
 
 /** Both notes, each on its sheet of the drawing, part way from one set of numbers to the next. */
-function drawNotes(context: CanvasRenderingContext2D, { from, to, elapsedMs, detail, inks }: NotesDrawing) {
+function drawNotes(context: CanvasRenderingContext2D, { from, to, elapsedMs, detail, inks, figures }: NotesDrawing) {
   const { width, height } = NOTE_CANVAS;
   context.fillStyle = PAPER;
   context.fillRect(0, 0, width, height);
@@ -149,7 +151,7 @@ function drawNotes(context: CanvasRenderingContext2D, { from, to, elapsedMs, det
     for (const row of after) if (row.font !== 'figure') drawRow(context, row, place, inks, changed ? fade : 1);
     const figureBefore = before.find(({ font }) => font === 'figure');
     const figureAfter = after.find(({ font }) => font === 'figure');
-    if (figureBefore && figureAfter) drawFigure(context, [figureBefore, figureAfter], elapsedMs, place, inks);
+    if (figures && figureBefore && figureAfter) drawFigure(context, [figureBefore, figureAfter], elapsedMs, place, inks);
   });
 }
 
@@ -162,11 +164,17 @@ interface StickyNotesProps {
   readonly reducedMotion: boolean;
   /** How big a note is drawn in the Projects close-up on this stage, in CSS pixels. */
   readonly notePx: number;
+  /**
+   * Whether the notes show their numbers. A shelf still leaves them off, and
+   * the page draws this build's over it (DeskShelf.astro), so the still never
+   * shows a number older than the page's.
+   */
+  readonly figures: boolean;
   /** The notes' material, whose map the drawing is. */
   readonly material: MeshStandardMaterial;
 }
 
-export function StickyNotes({ notes, live, theme, reducedMotion, notePx, material }: StickyNotesProps) {
+export function StickyNotes({ notes, live, theme, reducedMotion, notePx, figures, material }: StickyNotesProps) {
   const invalidate = useThree((state) => state.invalidate);
   const sheet = useMemo(createSheet, []);
   useEffect(() => () => sheet.texture.dispose(), [sheet]);
@@ -192,10 +200,10 @@ export function StickyNotes({ notes, live, theme, reducedMotion, notePx, materia
   /** Paints the notes `elapsedMs` into the roll, for the next frame drawn. */
   const paint = useCallback(
     (elapsedMs: number) => {
-      drawNotes(sheet.context, { from: first, to: notes.now, elapsedMs, detail, inks: noteInks(theme) });
+      drawNotes(sheet.context, { from: first, to: notes.now, elapsedMs, detail, inks: noteInks(theme), figures });
       sheet.texture.needsUpdate = true;
     },
-    [sheet, first, notes.now, detail, theme],
+    [sheet, first, notes.now, detail, theme, figures],
   );
   const draw = useCallback(() => {
     paint(elapsed());

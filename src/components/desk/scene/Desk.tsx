@@ -21,12 +21,12 @@ import {
   stepFlight,
   type Flight,
 } from '../../../lib/desk/flight';
-import { deskCamera, deskSlab, liftMetres, pointsRect, type CameraPose, type Stage } from '../../../lib/desk/framing';
+import { deskCamera, deskSlab, liftMetres, type CameraPose, type Stage } from '../../../lib/desk/framing';
 import { boxCentre, type Box } from '../../../lib/desk/geometry';
-import { DESK_OBJECTS, DESK_STOPS, LAPTOP_SCREEN, type DeskObjectId } from '../../../lib/desk/layout';
+import { DESK_OBJECTS, DESK_STOPS, type DeskObjectId } from '../../../lib/desk/layout';
 import { closeUpNotePx, type StageNotes } from '../../../lib/desk/notes';
 import { deskLightColour, PALETTE } from '../../../lib/desk/palette';
-import { PANEL_IDS, panelCamera, stopOf } from '../../../lib/desk/panels';
+import { PANEL_IDS, panelCamera, projectsScreenPx, stopOf } from '../../../lib/desk/panels';
 import { shelfCamera } from '../../../lib/desk/shelf';
 import type { ProjectWindow } from '../../../lib/desk/windows';
 import type { Theme } from '../../../lib/theme';
@@ -173,9 +173,6 @@ function piecesOf(meshes: DeskMeshes, id: DeskObjectId): readonly MaterialMesh[]
   return pieces;
 }
 
-/** The Projects panel's stop, by its index in DESK_STOPS: its close-up decides how much each window shows. */
-const PROJECTS_STOP = DESK_STOPS.indexOf(stopOf('projects'));
-
 export function Desk({ stage, theme, reducedMotion, panel, still, input, balls, windows, notes, notesLive, meshes }: DeskProps) {
   const { width, height } = stage;
   const size = useMemo(() => ({ width, height }), [width, height]);
@@ -202,11 +199,7 @@ export function Desk({ stage, theme, reducedMotion, panel, still, input, balls, 
   );
   const shadowSlab = useMemo(() => deskSlab(size, camera), [size, camera]);
   /** How tall the laptop screen is drawn in the Projects close-up, in CSS pixels. */
-  const screenPx = useMemo(() => {
-    const closeUp = closeUps.get(PROJECTS_STOP) ?? camera;
-    const { top, bottom } = pointsRect(LAPTOP_SCREEN.corners, closeUp, size);
-    return bottom - top;
-  }, [closeUps, camera, size]);
+  const screenPx = useMemo(() => projectsScreenPx(size), [size]);
   const materials = useMemo(createMaterials, []);
   const invalidate = useThree((state) => state.invalidate);
   const flight = useRef<Flight | null>(null);
@@ -242,6 +235,7 @@ export function Desk({ stage, theme, reducedMotion, panel, still, input, balls, 
         theme={theme}
         reducedMotion={reducedMotion}
         notePx={closeUpNotePx(screenPx)}
+        figures={still === null}
         material={materials.stickyNote}
       />
       <DeskTop slab={slab} materials={materials} />

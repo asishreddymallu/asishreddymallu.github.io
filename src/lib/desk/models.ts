@@ -123,6 +123,8 @@ export function laptopParts(): Part[] {
 
 /** A note's side, in metres. */
 export const NOTE_SIZE = 0.075;
+/** A note's thickness, in metres: its printed face is half this in front of its middle. */
+export const NOTE_THICKNESS = 0.001;
 const NOTES = [
   { across: 0.152, up: 0.137, spin: 4 },
   { across: 0.147, up: 0.066, spin: -3 },
@@ -139,7 +141,7 @@ export function stickyNoteParts(): Part[] {
   return NOTES.map(({ across, up, spin }, index) => {
     const print = NOTE_SHEETS[index];
     const turn: Vec3 = [-LAPTOP.lidTilt, 0, spin];
-    return box('stickyNote', [NOTE_SIZE, NOTE_SIZE, 0.001], onLid(across, up, 0.0045), print ? { turn, print } : { turn });
+    return box('stickyNote', [NOTE_SIZE, NOTE_SIZE, NOTE_THICKNESS], onLid(across, up, 0.0045), print ? { turn, print } : { turn });
   });
 }
 

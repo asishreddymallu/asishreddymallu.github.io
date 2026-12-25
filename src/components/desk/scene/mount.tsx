@@ -54,7 +54,7 @@ import { DESK_PANEL_EVENT, readPanel } from '../../../scripts/desk-panel-event';
 import { DESK_SIZE_EVENT, stageSize } from '../../../scripts/desk-stops';
 import { DESK_THEME_DRAWN_EVENT } from '../../../scripts/desk-theme-event';
 import { Desk } from './Desk';
-import { createDeskInput, type DeskInputStore } from './input';
+import { createDeskInput, sameHover, type DeskInputStore } from './input';
 import { addThrowButton } from './paper-ball-button';
 import { createPaperBallStore } from './paper-ball-store';
 import { screenFontsReady } from './ScreenWindows';
@@ -220,7 +220,8 @@ function followPointer(stage: HTMLElement, input: DeskInputStore): void {
   });
   stage.addEventListener('pointerleave', () => input.update({ pointer: null }, false));
   stage.addEventListener(DESK_HOVER_EVENT, (event) => {
-    input.update({ hover: (event as CustomEvent<DeskHover | null>).detail });
+    const hover = (event as CustomEvent<DeskHover | null>).detail;
+    input.update({ hover }, !sameHover(input.read().hover, hover));
   });
 }
 

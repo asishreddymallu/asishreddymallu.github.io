@@ -66,6 +66,30 @@ describe('favicon.png', () => {
   });
 });
 
+describe('favicon.ico', () => {
+  /** The icon file's directory: each image's size and its PNG, as the ICO format lays them out. */
+  function icoImages(file: Buffer): { size: number; png: PNG }[] {
+    expect(file.readUInt16LE(0), 'reserved').toBe(0);
+    expect(file.readUInt16LE(2), 'an icon, not a cursor').toBe(1);
+    return Array.from({ length: file.readUInt16LE(4) }, (_, index) => {
+      const entry = 6 + index * 16;
+      const length = file.readUInt32LE(entry + 8);
+      const offset = file.readUInt32LE(entry + 12);
+      return { size: file.readUInt8(entry), png: PNG.sync.read(file.subarray(offset, offset + length)) };
+    });
+  }
+
+  const images = icoImages(readFileSync(publicFile('favicon.ico')));
+
+  test('holds the 16, 32 and 48 px icons that browsers and readers pick from', () => {
+    expect(images.map(({ size }) => size)).toEqual([16, 32, 48]);
+  });
+
+  test('stores each as a PNG of the size its entry names', () => {
+    for (const { size, png } of images) expect([png.width, png.height]).toEqual([size, size]);
+  });
+});
+
 describe('favicon.svg', () => {
   const svg = readFileSync(publicFile('favicon.svg'), 'utf8');
 

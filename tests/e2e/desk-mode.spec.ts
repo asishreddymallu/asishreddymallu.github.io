@@ -10,6 +10,22 @@ import { boxOf, logDesk, logOf, openDesk, stage, STILL_MS } from './desk-log';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
+/** A desktop window that loads the desk, then is narrowed to a phone's width. */
+const LOADED_AT = { width: 1280, height: 800 } as const;
+const NARROWED_TO = { width: 580, height: 800 } as const;
+/** Every layer of the stage that only the live desk shows, by what it is. */
+const DESK_ONLY = {
+  poster: '[data-desk-poster]',
+  scene: '[data-desk] canvas',
+  "screen's glow": '[data-desk-glow]',
+  "lamp's pool": '[data-desk] .pool',
+  'paper grain': '[data-desk] .grain',
+  "objects' buttons": '[data-desk-stops]',
+  'tour pill': '[data-desk-tour-start]',
+  "objects' label": '[data-desk-tip]',
+  "paper ball's button": '[data-paper-ball]',
+  "paper ball's score": '.paper-ball-score',
+} as const;
 /** How long the shelf is watched for frames from the desk it hides. */
 const QUIET_MS = 1500;
 const ON_DESKTOPS = 'A desktop window is resized; a phone turns instead';
@@ -42,6 +58,18 @@ function recordWebgl(): void {
 
 const webglAsked = (page: Page) =>
   page.evaluate(() => (window as Window & { webglAsked?: string[] }).webglAsked ?? []);
+
+/** Every element drawn on the page whose box reaches past the window's right edge, as tag and classes. */
+function pastTheWindow(): string[] {
+  return [...document.querySelectorAll('body *')]
+    .filter((element) => {
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      const drawn = style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
+      return drawn && box.right > innerWidth + 0.5;
+    })
+    .map((element) => [element.tagName.toLowerCase(), ...element.classList].join('.'));
+}
 
 /** Marks the page, so a reload (which would lose the mark) shows. */
 const mark = (page: Page) => page.evaluate(() => ((window as Window & { sameVisit?: boolean }).sameVisit = true));
@@ -80,6 +108,35 @@ test.describe('on a desktop', () => {
     await expect(stage(page).locator('canvas')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Desk' }).getByRole('button', { name: 'Projects' })).toBeVisible();
     expect(await stillSameVisit(page)).toBe(true);
+  });
+
+  test('narrowing the window hides every layer only the desk shows, the screen glow too, and nothing reaches past it', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.setViewportSize(LOADED_AT);
+    await openDesk(page);
+    const glow = stage(page).locator('[data-desk-glow]');
+    await expect(glow).toBeVisible();
+    const placed = await glow.evaluate((element: HTMLElement) => element.style.clipPath);
+    // The paper ball's score is on the page once a ball has been thrown.
+    await stage(page).getByRole('button', { name: 'Throw a paper ball', exact: true }).focus();
+    await expect(page.locator('.paper-ball-score')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.paper-ball-score')).toHaveAttribute('data-shown', '');
+
+    await page.setViewportSize(NARROWED_TO);
+    await expect(mode(page)).toHaveAttribute('data-desk-mode', 'shelf');
+    for (const [name, selector] of Object.entries(DESK_ONLY)) {
+      await expect(page.locator(selector), `the ${name}`).toBeHidden();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(NARROWED_TO.width);
+    expect(await page.evaluate(pastTheWindow)).toEqual([]);
+
+    await page.setViewportSize(LOADED_AT);
+    await expect(mode(page)).toHaveAttribute('data-desk-mode', 'desk');
+    await expect(glow).toBeVisible();
+    await expect.poll(() => glow.evaluate((element: HTMLElement) => element.style.clipPath)).toBe(placed);
   });
 
   test('a page opened at phone width loads the desk only once it is widened into desk range', async ({ page }) => {

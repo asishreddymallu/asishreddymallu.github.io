@@ -3,6 +3,8 @@ import '../styles/fonts.css';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import manrope from '../assets/fonts/manrope.woff2?url';
+import { GOATCOUNTER_CODE } from '../data/analytics';
+import { analyticsBeacon } from '../lib/analytics';
 import { THEME_STORAGE_KEY } from '../lib/theme';
 import { absoluteUrl } from '../lib/seo';
 import { withBase } from '../lib/url';
@@ -33,6 +35,8 @@ const canonical = noindex
     ? absoluteUrl(canonicalPath, site, base)
     : new URL(Astro.url.pathname, site).href;
 const ogImage = absoluteUrl(og.path, site, base);
+// GoatCounter's beacon, counting visits on the site's own host; null, so no tag at all, while it is off.
+const beacon = analyticsBeacon(GOATCOUNTER_CODE, site.hostname);
 ---
 
 <!doctype html>
@@ -102,6 +106,7 @@ const ogImage = absoluteUrl(og.path, site, base);
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <slot />
+    {beacon && <script is:inline set:html={beacon} />}
   </body>
 </html>
 

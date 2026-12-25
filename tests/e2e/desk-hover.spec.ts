@@ -6,6 +6,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { FIRST_TOOLTIP_DELAY_MS } from '../../src/lib/desk/tooltip-timing';
+import { logDesk, logOf, still, STILL_MS } from './desk-log';
 
 const ON_PHONES_THE_POSTER_STAYS = 'Phones get the poster until the mobile shelf (Phase 7)';
 /** Hides the link layer's focus ring and the label in screenshots, so only the canvas shows; opacity keeps the hover. */
@@ -140,6 +141,28 @@ test('lights the object that keyboard focus is on', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(deskObject(page, 'Skills')).toBeFocused();
   await expect.poll(async () => meanChange(before, await sceneShot(page, box))).toBeGreaterThan(CHANGED);
+});
+
+test('draws no frame when focus comes back to an object without its ring, as when a panel closes', async ({ page }) => {
+  await page.addInitScript(logDesk);
+  await openDesk(page);
+  // A pointer press off the desk, as a panel's close button is: focus that follows it shows no ring.
+  const toggle = await boxOf(page.getByRole('banner').getByRole('button'));
+  await page.mouse.move(toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  await still(page);
+  const before = (await logOf(page)).frames.length;
+  const skills = deskObject(page, 'Skills');
+  await skills.evaluate((link) => link.focus());
+  await expect(skills).toBeFocused();
+  expect(await skills.evaluate((link) => link.matches(':focus-visible')), 'focus with no ring').toBe(false);
+  await expect(label(page)).not.toHaveAttribute('data-open');
+  await skills.evaluate((link) => link.blur());
+  await page.waitForTimeout(STILL_MS);
+  await still(page);
+  expect((await logOf(page)).frames.length - before, 'frames for a hover that stayed none').toBe(0);
 });
 
 test('still lights the object with reduced motion', async ({ page }) => {

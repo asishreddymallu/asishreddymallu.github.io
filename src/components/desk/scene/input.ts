@@ -18,6 +18,16 @@ export interface DeskInputStore {
   readonly update: (change: Partial<DeskInput>, redraw?: boolean) => void;
 }
 
+/**
+ * Whether two hovers are the same: the same object, reached the same way, or both none. The desk
+ * tells the scene of its hover on every focus, blur and pointer change, as a closed panel handing
+ * focus back does, and the scene draws only for a hover that has changed.
+ */
+export function sameHover(a: DeskHover | null, b: DeskHover | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.stop === b.stop && a.by === b.by;
+}
+
 export function createDeskInput(requestFrame: () => void, initial: Partial<DeskInput> = {}): DeskInputStore {
   let current: DeskInput = { hover: null, pointer: null, ...initial };
   return {
